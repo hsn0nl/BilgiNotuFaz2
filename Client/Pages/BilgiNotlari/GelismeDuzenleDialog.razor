@@ -1,0 +1,24 @@
+﻿@using KurumsalBilgiNotu.Shared.DTOs
+@inject Radzen.DialogService DialogService
+
+<div class="row">
+    <div class="col-md-12">
+        <RadzenText TextStyle="TextStyle.Subtitle2" Class="mb-1">Gelişme Açıklaması</RadzenText>
+        <RadzenTextArea @bind-Value="Aciklama" Rows="5" Style="width: 100%" Class="mb-3" />
+
+        <div class="d-flex justify-content-end gap-2">
+            <RadzenButton Text="İptal" ButtonStyle="ButtonStyle.Light" Click="@(() => DialogService.Close(null))" />
+            <RadzenButton Text="Kaydet" Icon="save" ButtonStyle="ButtonStyle.Success" Click="@Kaydet" />
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string Aciklama { get; set; }
+
+    void Kaydet()
+    {
+        // Girilen yeni metni geri döndür
+        DialogService.Close(Aciklama);
+    }
+}

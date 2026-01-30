@@ -1,0 +1,258 @@
+﻿@page "/bilgi-notlari"
+@using KurumsalBilgiNotu.Shared.DTOs
+@using KurumsalBilgiNotu.Client.Services
+@inject BilgiNotuClientService BilgiNotuService
+@inject UserStateService UserState
+@inject NavigationManager NavManager
+@inject DialogService DialogService
+
+<style>
+    /* Responsive Ayarlar */
+    @@media (min-width: 769px) {
+        .mobile-list {
+            display: none !important;
+        }
+
+        .desktop-grid {
+            display: block !important;
+        }
+    }
+
+    @@media (max-width: 768px) {
+        .mobile-list {
+            display: block !important;
+        }
+
+        .desktop-grid {
+            display: none !important;
+        }
+
+        .page-header {
+            flex-direction: column;
+            align-items: stretch !important;
+            gap: 10px;
+        }
+
+            .page-header .rz-button {
+                width: 100%;
+            }
+    }
+
+    /* --- KART BOYUTUNU SABİTLEME (YENİ EKLENDİ) --- */
+    .note-card {
+        height: 180px; /* Kartın toplam yüksekliğini sabitliyoruz */
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }
+
+    .text-clamp {
+        display: -webkit-box;
+        -webkit-line-clamp: 2; /* Maksimum 2 satır göster */
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        height: 2.8em; /* 2 satırlık sabit yükseklik (az yazı olsa bile yer kaplar) */
+        line-height: 1.4em;
+    }
+</style>
+
+<RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Class="mb-3 page-header">
+    <RadzenText TextStyle="TextStyle.H4" Class="m-0" Style="font-weight: 800; color: #333;">Bilgi Notlarım</RadzenText>
+    <RadzenButton Icon="add" Text="Yeni Bilgi Notu" ButtonStyle="ButtonStyle.Success" Click="@(() => NavManager.NavigateTo("/bilgi-notu/yeni"))" />
+</RadzenStack>
+
+<div class="desktop-grid">
+    <RadzenCard>
+        <RadzenDataGrid @ref="grid" Data="@notlar" Count="@totalCount" LoadData="@LoadData"
+                        AllowPaging="true" PageSize="10" AllowSorting="true" IsLoading="@isLoading"
+                        EmptyText="Görüntülenecek bilgi notu bulunamadı.">
+            <Columns>
+                <RadzenDataGridColumn TItem="BilgiNotuListeDto_aip6" Property="BaslikAdi" Title="Başlık" Width="300px">
+                    <Template Context="data">
+                        <span style="@(!data.OkunduMu ? "font-weight:bold; color:black" : "")">
+                            @data.BaslikAdi
+                        </span>
+                        @if (!data.OkunduMu)
+                        {
+                            <RadzenBadge BadgeStyle="BadgeStyle.Warning" Text="Yeni" Class="ms-2" />
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+
+                <RadzenDataGridColumn TItem="BilgiNotuListeDto_aip6" Property="Konu" Title="Konu" />
+                <RadzenDataGridColumn TItem="BilgiNotuListeDto_aip6" Property="Tarih" Title="Tarih" Width="150px" FormatString="{0:d}" />
+                <RadzenDataGridColumn TItem="BilgiNotuListeDto_aip6" Property="OlusturanPersonelAd" Title="Oluşturan" Width="180px" />
+
+                <RadzenDataGridColumn TItem="BilgiNotuListeDto_aip6" Property="Durum" Title="Durum" Width="100px">
+                    <Template Context="data">
+                        <RadzenBadge BadgeStyle="@(data.Durum == "Acik" ? BadgeStyle.Info : BadgeStyle.Success)"
+                                     Text="@(data.Durum == "Acik" ? "Açık" : "Kapalı")" />
+                    </Template>
+                </RadzenDataGridColumn>
+
+                <RadzenDataGridColumn TItem="BilgiNotuListeDto_aip6" Width="100px" TextAlign="TextAlign.Center" Title="İşlemler">
+                    <Template Context="data">
+                        <RadzenButton Icon="edit" ButtonStyle="ButtonStyle.Light" Variant="Variant.Flat"
+                                      Click="@(() => DetayGit(data.Id))" Tooltip="Detay ve Gelişmeler" />
+                    </Template>
+                </RadzenDataGridColumn>
+
+                <RadzenDataGridColumn TItem="BilgiNotuListeDto_aip6" Width="60px" TextAlign="TextAlign.Center" Sortable="false" Title="Görüldü">
+                    <Template Context="data">
+                        <div style="cursor:pointer;" @onclick="@(() => NotOkunduBilgisiGoster(data.Id))" @onclick:stopPropagation="true">
+                            @if (data.OkunduDurumu == 2)
+                            {
+                                <RadzenIcon Icon="done_all" Style="color: #34b7f1; font-size: 1.3rem;" />
+                            }
+                            else
+                            {
+                                <RadzenIcon Icon="done_all" Style="color: #999; font-size: 1.3rem;" />
+                            }
+                        </div>
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    </RadzenCard>
+</div>
+
+<div class="mobile-list">
+    <RadzenDataList Data="@notlar" Count="@totalCount" LoadData="@LoadData"
+                    AllowPaging="true" PageSize="5" IsLoading="@isLoading"
+                    WrapItems="true">
+        <Template Context="data">
+            <RadzenCard Class="mb-3 shadow-sm note-card" Style="border-left: 5px solid #0d6efd;">
+
+                <div>
+                    <div class="d-flex justify-content-between align-items-start mb-1">
+                        <div class="d-flex flex-column" style="width: 70%;">
+                            <RadzenText TextStyle="TextStyle.Subtitle1" Class="m-0 fw-bold text-truncate">
+                                @data.BaslikAdi
+                            </RadzenText>
+                            <span class="text-muted small">@data.Tarih.ToString("dd.MM.yyyy")</span>
+                        </div>
+                        <RadzenBadge BadgeStyle="@(data.Durum == "Acik" ? BadgeStyle.Info : BadgeStyle.Success)"
+                                     Text="@(data.Durum == "Acik" ? "Açık" : "Kapalı")" />
+                    </div>
+
+                    <div class="mb-2">
+                        <div class="text-muted mb-1 text-clamp" style="font-size: 0.9rem;">
+                            @data.Konu
+                        </div>
+                        <div class="d-flex align-items-center gap-1 text-muted small mt-1">
+                            <RadzenIcon Icon="person" Style="font-size: 0.8rem;" /> @data.OlusturanPersonelAd
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center border-top pt-2 mt-auto">
+                    @if (!data.OkunduMu)
+                    {
+                        <RadzenBadge BadgeStyle="BadgeStyle.Warning" Text="Yeni" />
+                    }
+                    else
+                    {
+                        <span></span>
+                    }
+                    <RadzenButton Text="İncele" Icon="arrow_forward" ButtonStyle="ButtonStyle.Light"
+                                  Size="ButtonSize.Small" Click="@(() => DetayGit(data.Id))" />
+                </div>
+            </RadzenCard>
+        </Template>
+    </RadzenDataList>
+</div>
+
+@code {
+    RadzenDataGrid<BilgiNotuListeDto_aip6> grid;
+    IEnumerable<BilgiNotuListeDto_aip6> notlar;
+    int totalCount;
+    bool isLoading;
+
+    async Task LoadData(LoadDataArgs args)
+    {
+        // 1. KORUMA: Kullanıcı yoksa çık
+        if (UserState?.CurrentUser == null)
+        {
+            Console.WriteLine("LoadData: Kullanıcı oturumu yok.");
+            isLoading = false;
+            return;
+        }
+
+        isLoading = true;
+
+        try
+        {
+            var request = new PersonelFiltreRequest_aip6
+            {
+                Skip = args?.Skip ?? 0,
+                Take = args?.Top ?? 10
+            };
+
+            var result = await BilgiNotuService.Listele(UserState.CurrentUser.Id, request);
+
+            if (result != null)
+            {
+                // DÜZELTME BURADA: 'new()' yerine 'new List<...>()' dedik.
+                // Eğer result.Items null gelirse, boş bir LİSTE oluştur.
+                notlar = result.Items ?? new List<BilgiNotuListeDto_aip6>();
+                totalCount = result.TotalCount;
+            }
+            else
+            {
+                // DÜZELTME BURADA DA YAPILDI
+                notlar = new List<BilgiNotuListeDto_aip6>();
+                totalCount = 0;
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("Veri yükleme hatası: " + ex.Message);
+            // Hata durumunda da boş liste ata ki arayüz patlamasın
+            notlar = new List<BilgiNotuListeDto_aip6>();
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    // Popup Açma Metodu
+    async Task NotOkunduBilgisiGoster(int notId)
+    {
+        var liste = await BilgiNotuService.GetNotOkunduDetay(notId);
+
+        await DialogService.OpenAsync("Bilgi Notu Okundu Bilgisi", ds =>
+            @<div style="padding: 10px;">
+                    <RadzenDataGrid Data="@liste" TItem="OkunduDetayDto" AllowPaging="true" PageSize="10" Class="mb-3">
+                        <Columns>
+                            <RadzenDataGridColumn TItem="OkunduDetayDto" Property="PersonelAd" Title="Personel" />
+                            <RadzenDataGridColumn TItem="OkunduDetayDto" Property="BirimAdi" Title="Birim" />
+                            <RadzenDataGridColumn TItem="OkunduDetayDto" Title="Durum" Width="130px" TextAlign="TextAlign.Center">
+                                <Template Context="data">
+                                    @if (data.OkunduMu)
+                                    {
+                                        <span style="color:var(--rz-primary); font-weight:bold;">
+                                            <RadzenIcon Icon="done_all" /> @data.OkunmaTarihi?.ToString("HH:mm")
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted"><RadzenIcon Icon="check" /> İletildi</span>
+                                    }
+                            </Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+                <div class="text-end">
+                    <RadzenButton Text="Kapat" Click="() => ds.Close()" ButtonStyle="ButtonStyle.Light" />
+                </div>
+            </div>
+        , new DialogOptions { Width = "600px" });
+    }
+
+    void DetayGit(int id)
+    {
+        NavManager.NavigateTo($"/bilgi-notu/detay/{id}");
+    }
+}

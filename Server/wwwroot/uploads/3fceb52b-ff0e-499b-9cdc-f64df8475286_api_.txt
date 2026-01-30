@@ -1,0 +1,84 @@
+<ItemGroup>
+      <PackageReference Include="AutoCompare.Core" Version="1.0.0" />
+      <PackageReference Include="Autofac" Version="6.5.0" />
+      <PackageReference Include="AutoMapper" Version="12.0.0" />
+      <PackageReference Include="AutoMapper.Extensions.Microsoft.DependencyInjection" Version="12.0.0" />
+            
+      <PackageReference Include="BlazorAntiForgery" Version="1.0.0-beta.2" />
+      <PackageReference Include="ClosedXML" Version="0.105.0" />
+      <PackageReference Include="Community.OData.Linq" Version="2.1.0" />
+      <PackageReference Include="CorePush" Version="3.0.10" />
+      <PackageReference Include="DotNetCore.CAP" Version="7.1.4" />
+      <PackageReference Include="DotNetCore.CAP.Dashboard" Version="7.1.4" />
+      <PackageReference Include="DotNetCore.CAP.InMemoryStorage" Version="7.1.4" />
+      <PackageReference Include="DotNetCore.CAP.PostgreSql" Version="7.1.4" />
+      <PackageReference Include="ExcelMapper" Version="5.2.483" />
+      <PackageReference Include="FirebaseAdmin" Version="2.2.0" />
+      <PackageReference Include="Flurl" Version="3.0.7" />
+      <PackageReference Include="Flurl.Http" Version="3.2.4" />
+      <PackageReference Include="Google.Protobuf" Version="3.21.5" />
+      <PackageReference Include="Gridify" Version="2.8.4" />
+      <PackageReference Include="Gridify.EntityFramework" Version="2.8.4" />
+      <PackageReference Include="Grpc.Core.Api" Version="2.48.0" />
+      <PackageReference Include="LinqKit" Version="1.2.2" />
+      <PackageReference Include="MediatR" Version="12.0.1" />
+
+      <PackageReference Include="Microsoft.AspNetCore.Antiforgery" Version="2.2.0" />
+      <PackageReference Include="Microsoft.AspNetCore.ApiAuthorization.IdentityServer" Version="5.0.17" />
+      <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="6.0.36" />
+      <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" Version="6.0.35" />
+      <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="6.0.35" />
+      <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="6.0.35" />
+      <PackageReference Include="Microsoft.AspNetCore.Identity.UI" Version="6.0.35" />
+      <PackageReference Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="6.0.35" />
+      <PackageReference Include="Microsoft.AspNetCore.OData" Version="8.2.7" />
+      <PackageReference Include="Microsoft.EntityFrameworkCore" Version="6.0.35" />
+      <PackageReference Include="Microsoft.EntityFrameworkCore.AutoHistory" Version="6.0.0" />
+      <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="6.0.35">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      </PackageReference>
+      <PackageReference Include="Microsoft.EntityFrameworkCore.DynamicLinq" Version="6.2.23" />
+      <PackageReference Include="Microsoft.EntityFrameworkCore.Proxies" Version="6.0.35" />
+      <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="6.0.35" />
+      <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="6.0.35" />
+      <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="6.0.35">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      </PackageReference>
+      <PackageReference Include="Microsoft.OData.Core" Version="7.21.6" />
+      <PackageReference Include="Microsoft.Owin" Version="4.2.2" />
+      <PackageReference Include="Microsoft.VisualStudio.Azure.Containers.Tools.Targets" Version="1.16.1" />
+      <PackageReference Include="Microsoft.VisualStudio.Web.CodeGeneration" Version="6.0.18" />
+      <PackageReference Include="Microsoft.VisualStudio.Web.CodeGeneration.Core" Version="6.0.18" />
+      <PackageReference Include="Microsoft.VisualStudio.Web.CodeGeneration.Design" Version="6.0.18" />
+      <PackageReference Include="Microsoft.VisualStudio.Web.CodeGeneration.EntityFrameworkCore" Version="6.0.18" />
+      <PackageReference Include="MiniExcel" Version="1.41.2" />
+      <PackageReference Include="NetBarcode" Version="1.7.2" />
+      <PackageReference Include="Ninject" Version="3.3.6" />
+      <PackageReference Include="Npgsql" Version="6.0.13" />
+      <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="6.0.8" />
+      <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL.Design" Version="1.1.0" />
+      <PackageReference Include="NUnit" Version="3.13.3" />
+      <PackageReference Include="NWebsec.AspNetCore.Middleware" Version="3.0.0" />
+      <PackageReference Include="ObjectsComparer" Version="1.4.1" />
+      <PackageReference Include="QuestPDF" Version="2022.6.2" />
+      <PackageReference Include="Radzen.Blazor" Version="7.1.5" />
+      <PackageReference Include="RestSharp" Version="106.12.0" />
+      <PackageReference Include="Savorboard.CAP.InMemoryMessageQueue" Version="7.0.0" />
+      <PackageReference Include="Select.HtmlToPdf.NetCore" Version="23.1.0" />
+      <PackageReference Include="Serilog.AspNetCore" Version="4.1.1-dev-00229" />
+      <PackageReference Include="Serilog.Settings.Configuration" Version="3.2.0" />
+      <PackageReference Include="Serilog.Sinks.PostgreSQL" Version="2.3.0" />
+      <PackageReference Include="Serilog.Sinks.Postgresql.Alternative" Version="3.3.9" />
+      <PackageReference Include="Serilog.Sinks.PostgreSQL.Configuration" Version="1.0.1" />
+      <PackageReference Include="System.Linq.Dynamic.Core" Version="1.6.0.1" />
+      <PackageReference Include="System.Text.Json" Version="8.0.5" />
+      <PackageReference Include="WebPush" Version="1.0.12" />
+      <PackageReference Include="WordPressPCL" Version="2.0.1" />
+      <PackageReference Include="Z.EntityFramework.Plus.EFCore" Version="6.18.2" />
+      <PackageReference Include="ZXing.Net" Version="0.16.6" />
+</ItemGroup>
+
+
+

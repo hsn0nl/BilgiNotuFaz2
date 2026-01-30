@@ -1,0 +1,89 @@
+﻿@inject DialogService DialogService
+
+<div class="row">
+    <div class="col-6 mb-3">
+        <RadzenText TextStyle="TextStyle.Subtitle2">Satır Sayısı</RadzenText>
+        <RadzenNumeric @bind-Value="Satir" Min="1" Max="50" Style="width: 100%" />
+    </div>
+    <div class="col-6 mb-3">
+        <RadzenText TextStyle="TextStyle.Subtitle2">Sütun Sayısı</RadzenText>
+        <RadzenNumeric @bind-Value="Sutun" Min="1" Max="20" Style="width: 100%" />
+    </div>
+
+    <div class="col-12 mb-2">
+        <RadzenCheckBox @bind-Value="KenarlikVar" Name="BorderCheck" />
+        <RadzenLabel Text="Kenarlık Göster (Çerçeve)" Component="BorderCheck" Class="ms-1" style="cursor:pointer" />
+    </div>
+    <div class="col-12 mb-2">
+        <RadzenCheckBox @bind-Value="TamGenislik" Name="WidthCheck" />
+        <RadzenLabel Text="Sayfayı Kapla (%100 Genişlik)" Component="WidthCheck" Class="ms-1" style="cursor:pointer" />
+    </div>
+
+    <div class="col-12 mb-3">
+        <div class="d-flex align-items-center">
+            <RadzenCheckBox @bind-Value="RenkliTablo" Name="ColorCheck" />
+            <RadzenLabel Text="Arka Plan Rengi Kullan" Component="ColorCheck" Class="ms-1 me-3" style="cursor:pointer" />
+
+            @if (RenkliTablo)
+            {
+                <RadzenColorPicker @bind-Value="SecilenRenk" ShowHSV="true" ShowRGBA="false" ShowColors="true" />
+            }
+        </div>
+    </div>
+</div>
+
+<div class="row mt-3 text-end border-top pt-3">
+    <div class="col-12">
+        <RadzenButton Text="İptal" ButtonStyle="ButtonStyle.Light" Click="@(() => DialogService.Close(null))" Class="me-2" />
+        <RadzenButton Text="Tabloyu Oluştur" Icon="grid_on" ButtonStyle="ButtonStyle.Primary" Click="@Ekle" />
+    </div>
+</div>
+
+@code {
+    int Satir = 3;
+    int Sutun = 2;
+    bool KenarlikVar = true;
+    bool TamGenislik = true;
+
+    // Renk Ayarları
+    bool RenkliTablo = false;
+    string SecilenRenk = "#f5f5f5"; // Varsayılan açık gri
+
+    void Ekle()
+    {
+        // 1. Tablo Genel Stili
+        var tableStyle = "border-collapse: collapse;";
+        if (TamGenislik) tableStyle += " width: 100%;";
+        if (KenarlikVar) tableStyle += " border: 1px solid #000;";
+
+        // 2. Hücre (TD) Stili
+        var tdStyle = "padding: 5px;";
+        if (KenarlikVar) tdStyle += " border: 1px solid #000;";
+
+        // Eğer renk seçildiyse, hücre stiline ekle
+        if (RenkliTablo && !string.IsNullOrEmpty(SecilenRenk))
+        {
+            tdStyle += $" background-color: {SecilenRenk};";
+        }
+
+        // 3. HTML Oluşturma
+        var sb = new System.Text.StringBuilder();
+        sb.Append($"<table style='{tableStyle}'>");
+        sb.Append("<tbody>");
+
+        for (int r = 0; r < Satir; r++)
+        {
+            sb.Append("<tr>");
+            for (int c = 0; c < Sutun; c++)
+            {
+                // İçine boşluk (&nbsp;) koyuyoruz ki hücre çökmesin
+                sb.Append($"<td style='{tdStyle}'>&nbsp;</td>");
+            }
+            sb.Append("</tr>");
+        }
+
+        sb.Append("</tbody></table><p>&nbsp;</p>"); // Tablodan sonra boşluk bırak
+
+        DialogService.Close(sb.ToString());
+    }
+}

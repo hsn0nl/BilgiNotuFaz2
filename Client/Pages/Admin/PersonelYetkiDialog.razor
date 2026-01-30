@@ -1,0 +1,62 @@
+﻿@using KurumsalBilgiNotu.Shared.DTOs
+@using KurumsalBilgiNotu.Client.Services
+@inject YetkiClientService YetkiService
+@inject DialogService DialogService
+@inject NotificationService NotificationService
+
+<RadzenText TextStyle="TextStyle.Body1" Class="mb-3">
+    <b>Dikkat:</b> "(Rolden Geliyor)" yazan yetkiler personelin rütbesi gereği otomatik tanımlanmıştır.
+    Ekstra yetki vermek için kutucukları işaretleyebilirsiniz.
+</RadzenText>
+
+<RadzenDataGrid Data="@yetkiler" TItem="YetkiDto_aip6" AllowPaging="false" Style="height: 350px">
+    <Columns>
+        <RadzenDataGridColumn TItem="YetkiDto_aip6" Property="VarMi" Title="Yetki" Width="80px" TextAlign="TextAlign.Center">
+            <Template Context="data">
+                <RadzenSwitch @bind-Value="data.VarMi" />
+            </Template>
+        </RadzenDataGridColumn>
+
+        <RadzenDataGridColumn TItem="YetkiDto_aip6" Property="Aciklama" Title="Açıklama" />
+    </Columns>
+</RadzenDataGrid>
+
+<div class="row mt-3">
+    <div class="col-md-12 text-end">
+        <RadzenButton Text="Kaydet" Icon="save" ButtonStyle="ButtonStyle.Success" Click="@Kaydet" />
+        <RadzenButton Text="Kapat" ButtonStyle="ButtonStyle.Light" Click="@(() => DialogService.Close())" Class="ms-2" />
+    </div>
+</div>
+
+@code {
+    [Parameter] public int PersonelId { get; set; }
+    List<YetkiDto_aip6> yetkiler = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            yetkiler = await YetkiService.GetPersonelYetkiler(PersonelId);
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", "Yetkiler yüklenemedi.");
+        }
+    }
+
+    async Task Kaydet()
+    {
+        try
+        {
+            var seciliIds = yetkiler.Where(y => y.VarMi).Select(y => y.Id);
+            await YetkiService.PersonelYetkiKaydet(PersonelId, seciliIds);
+
+            NotificationService.Notify(NotificationSeverity.Success, "Başarılı", "Kişiye özel yetkiler güncellendi.");
+            DialogService.Close();
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message);
+        }
+    }
+}

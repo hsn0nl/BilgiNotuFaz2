@@ -1,0 +1,99 @@
+﻿@page "/admin/sablonlar"
+@using KurumsalBilgiNotu.Shared.DTOs
+@using KurumsalBilgiNotu.Client.Services
+@inject SablonClientService SablonService
+@inject UserStateService UserState
+@inject DialogService DialogService
+@inject NotificationService NotificationService
+
+<RadzenText TextStyle="TextStyle.H4" Class="mb-3">Şablon Yönetimi</RadzenText>
+
+<RadzenCard>
+    <div class="row mb-3">
+        <div class="col-12 text-end">
+            <RadzenButton Text="Yeni Şablon Ekle" Icon="add" ButtonStyle="ButtonStyle.Success" Click="@YeniSablon" />
+        </div>
+    </div>
+
+    <RadzenDataGrid Data="@sablonlar" TItem="RaporSablonDto_aip6" AllowPaging="true" PageSize="10">
+        <Columns>
+            <RadzenDataGridColumn TItem="RaporSablonDto_aip6" Property="Ad" Title="Şablon Adı" />
+            <RadzenDataGridColumn TItem="RaporSablonDto_aip6" Property="VarsayilanMi" Title="Tür" Width="150px">
+                <Template Context="data">
+                    @if (data.VarsayilanMi)
+                    {
+                        <RadzenBadge BadgeStyle="BadgeStyle.Info" Text="Sistem Varsayılanı" />
+                    }
+                    else
+                    {
+                        <RadzenBadge BadgeStyle="BadgeStyle.Success" Text="Kişisel" />
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="RaporSablonDto_aip6" TextAlign="TextAlign.Center" Width="120px">
+                <Template Context="data">
+                    @if (!data.VarsayilanMi || UserState.CurrentUser.Rol.Ad == "Admin")
+                    {
+                        <RadzenButton Icon="edit" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@(() => Duzenle(data))" Class="me-1" />
+                        <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Click="@(() => Sil(data))" />
+                    }
+                    else
+                    {
+                        <span class="text-muted small">Kilitli</span>
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+</RadzenCard>
+
+<div class="alert alert-info mt-3">
+    <strong>İpucu:</strong> Şablon oluştururken şu yer tutucuları kullanabilirsiniz:
+    <code>{{BASLIK}}</code>, <code>{{KONU}}</code>, <code>{{TARIH}}</code>, <code>{{BIRIM}}</code>, <code>{{GELISMELER}}</code>
+</div>
+
+@code {
+    List<RaporSablonDto_aip6> sablonlar = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ListeyiYukle();
+    }
+
+    async Task ListeyiYukle()
+    {
+        sablonlar = await SablonService.GetSablonlar(UserState.CurrentUser.Id);
+    }
+
+    async Task YeniSablon()
+    {
+        await AcEditor(new RaporSablonDto_aip6 { OlusturanPersonelId = UserState.CurrentUser.Id, IcerikHtml = "<h3>{{BASLIK}}</h3><p>{{KONU}}</p><hr/><ul>{{GELISMELER}}</ul>" });
+    }
+
+    async Task Duzenle(RaporSablonDto_aip6 sablon)
+    {
+        await AcEditor(sablon);
+    }
+
+    async Task AcEditor(RaporSablonDto_aip6 model)
+    {
+        var result = await DialogService.OpenAsync<SablonEditorDialog>("Şablon Editörü",
+                new Dictionary<string, object>() { { "Model", model } },
+                // DEĞİŞİKLİK BURADA:
+                // Width: "900px" (A4 genişliği + Araç çubuğu payı)
+                // Height: "90vh" (Ekran yüksekliğinin %90'ı)
+                new DialogOptions() { Width = "900px", Height = "95vh", Resizable = true, Draggable = true });
+
+        if (result == true) await ListeyiYukle();
+    }
+
+    async Task Sil(RaporSablonDto_aip6 model)
+    {
+        var onay = await DialogService.Confirm("Şablonu silmek istediğinize emin misiniz?", "Sil");
+        if (onay == true)
+        {
+            await SablonService.Sil(model.Id);
+            await ListeyiYukle();
+        }
+    }
+}

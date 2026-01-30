@@ -1,0 +1,153 @@
+﻿@inherits LayoutComponentBase
+@implements IDisposable
+
+@using KurumsalBilgiNotu.Client.Services
+@using KurumsalBilgiNotu.Shared.Models
+@using Radzen.Blazor
+
+@inject UserStateService UserState
+@inject NavigationManager NavManager
+@inject IJSRuntime JSRuntime
+
+<RadzenLayout Style="height: 100vh">
+    <RadzenHeader>
+        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0" Style="height: 100%; padding: 0 10px;">
+
+            <RadzenSidebarToggle Click="@(() => sidebarExpanded = !sidebarExpanded)" />
+
+            <RadzenLabel Text="Bilgi Notu Sistemi" Style="margin-left: 10px; font-weight: bold; color: white; font-size: 1.2rem;" />
+
+            <div style="flex: 1;"></div>
+
+            <div class="d-none d-md-flex align-items-center gap-3">
+                <span class="text-white small">Şu kişi olarak davran:</span>
+                @if (userList != null)
+                {
+                    <RadzenDropDown Data="@userList" TextProperty="AdSoyad" ValueProperty="Id" TValue="int"
+                                    Change="@OnUserChange" Style="width: 250px;" Placeholder="Kullanıcı Seçiniz..." />
+                }
+                @if (UserState.CurrentUser != null)
+                {
+                    <RadzenBadge BadgeStyle="BadgeStyle.Success"
+                                 Text="@($"{UserState.CurrentUser.Rol?.Ad} - {UserState.CurrentUser.Amirlik?.Ad ?? UserState.CurrentUser.YonettigiMudurluk?.Ad ?? "Üst Yönetim"}")" />
+                }
+            </div>
+
+            <div class="d-flex d-md-none ml-2">
+                <RadzenIcon Icon="account_circle" Style="color: white;" />
+            </div>
+
+        </RadzenStack>
+    </RadzenHeader>
+
+    <RadzenSidebar @bind-Expanded="@sidebarExpanded" Style="width: 250px">
+        <RadzenPanelMenu>
+            <RadzenPanelMenuItem Text="Ana Sayfa" Icon="home" Path="/" />
+            <RadzenPanelMenuItem Text="Bilgi Notları" Icon="description" Path="bilgi-notlari" />
+
+            @if (UserState.YetkisiVarMi("ARSIV_GIRIS"))
+            {
+                <RadzenPanelMenuItem Text="Arşiv" Path="arsiv" Icon="inventory_2" />
+            }
+
+            @if (UserState.YetkisiVarMi("NOT_OLUSTUR"))
+            {
+                <RadzenPanelMenuItem Text="Yeni Bilgi Notu" Icon="add_circle_outline" Path="bilgi-notu/yeni" />
+            }
+
+            @if (UserState.YetkisiVarMi("YONETIM_PANELI_GIRIS"))
+            {
+                <RadzenPanelMenuItem Text="Yönetim Paneli" Icon="settings">
+                    <RadzenPanelMenuItem Text="Personeller" Path="/admin/personeller" Icon="people" />
+                    <RadzenPanelMenuItem Text="Başlık Tanımları" Path="/admin/basliklar" Icon="list" />
+                    <RadzenPanelMenuItem Text="Yetki Ayarları" Path="/admin/yetkiler" Icon="security" />
+                    <RadzenPanelMenuItem Text="Şablonlar" Path="/admin/sablonlar" Icon="extension" />
+                </RadzenPanelMenuItem>
+            }
+
+            <div class="d-md-none p-3 mt-auto border-top">
+                <p class="text-muted small mb-1">Aktif Kullanıcı:</p>
+                @if (userList != null)
+                {
+                    <RadzenDropDown Data="@userList" TextProperty="AdSoyad" ValueProperty="Id" TValue="int"
+                                    Change="@OnUserChange" Style="width: 100%;" />
+                }
+            </div>
+
+        </RadzenPanelMenu>
+    </RadzenSidebar>
+
+    <RadzenBody>
+        <div class="p-3">
+            @Body
+        </div>
+    </RadzenBody>
+</RadzenLayout>
+
+<RadzenDialog />
+<RadzenNotification />
+<RadzenContextMenu />
+<RadzenTooltip />
+
+@code {
+    List<Personel_aip6> userList;
+    bool sidebarExpanded = true; // Masaüstünde varsayılan açık
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            // 1. Kullanıcıları Yükle
+            userList = await UserState.GetUsersAsync();
+            if (userList.Any() && UserState.CurrentUser == null)
+            {
+                await ChangeUser(userList.First().Id);
+            }
+
+            // 2. Navigasyon olayını dinle (Sayfa değişince menüyü kapatmak için)
+            NavManager.LocationChanged += OnLocationChanged;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("Hata: " + ex.Message);
+        }
+    }
+
+    // Sayfa değiştiğinde çalışır
+    private async void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        try
+        {
+            // Ekran genişliğini kontrol et (Sadece mobilde kapatmak için)
+            // Eğer bunu kontrol etmezsek masaüstünde de her tıklamada menü kapanır, bu istenmez.
+            var width = await JSRuntime.InvokeAsync<int>("eval", "window.innerWidth");
+
+            if (width < 768) // Mobil genişlik sınırı (Bootstrap md breakpoint)
+            {
+                sidebarExpanded = false;
+                StateHasChanged(); // UI'ı yenile
+            }
+        }
+        catch
+        {
+            // JS çağrısı başarısız olursa (örneğin prerender sırasında) hata vermesin
+        }
+    }
+
+    async Task OnUserChange(object value)
+    {
+        if (value is int userId) await ChangeUser(userId);
+    }
+
+    async Task ChangeUser(int userId)
+    {
+        await UserState.SwitchUser(userId);
+        NavManager.NavigateTo("/");
+    }
+
+    // Component yok edildiğinde event dinlemeyi bırak (Memory Leak önlemek için)
+    public void Dispose()
+    {
+        NavManager.LocationChanged -= OnLocationChanged;
+    }
+}

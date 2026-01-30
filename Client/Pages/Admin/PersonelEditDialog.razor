@@ -1,0 +1,173 @@
+﻿@using KurumsalBilgiNotu.Shared.DTOs
+@using KurumsalBilgiNotu.Shared.Models
+@inject HttpClient Http
+@inject DialogService DialogService
+@inject NotificationService NotificationService
+
+<RadzenTemplateForm TItem="PersonelEditDto_aip6" Data="@model" Submit="@(async (PersonelEditDto_aip6 args) => await OnSubmit(args))">
+    <div class="row">
+        <div class="col-md-12 mb-3">
+            <RadzenText TextStyle="TextStyle.Subtitle2" TagName="TagName.H3">Ad Soyad</RadzenText>
+            <RadzenTextBox style="width: 100%" @bind-Value="model.AdSoyad" Name="AdSoyad" />
+            <RadzenRequiredValidator Component="AdSoyad" Text="Ad Soyad zorunludur" Popup="true" />
+        </div>
+
+        <div class="col-md-6 mb-3">
+            <RadzenText TextStyle="TextStyle.Subtitle2" TagName="TagName.H3">Sicil No</RadzenText>
+            <RadzenTextBox style="width: 100%" @bind-Value="model.SicilNo" Name="SicilNo" />
+        </div>
+
+        <div class="col-md-6 mb-3">
+            <RadzenText TextStyle="TextStyle.Subtitle2" TagName="TagName.H3">Rol / Yetki</RadzenText>
+            <RadzenDropDown style="width: 100%"
+                            Data="@roller"
+                            TextProperty="Ad"
+                            ValueProperty="Id"
+                            @bind-Value="model.RolId"
+                            Change="@(args => OnRolChange((int)args))" />
+        </div>
+
+        @if (AmirlikKutusuGosterilsinMi(model.RolId))
+        {
+            <div class="col-md-6 mb-3">
+                <RadzenText TextStyle="TextStyle.Subtitle2" TagName="TagName.H3">
+                    Bağlı Olduğu Amirlik
+                    @(model.RolId == 6 ? "(Opsiyonel)" : "")
+                </RadzenText>
+
+                <RadzenDropDown style="width: 100%"
+                                Data="@amirlikler"
+                                TextProperty="Ad"
+                                ValueProperty="Id"
+                                @bind-Value="model.AmirlikId"
+                                Placeholder="Amirlik Seçiniz"
+                                Name="AmirlikId"
+                                AllowClear="true"
+                                FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
+                                AllowFiltering="true" />
+
+                @if (model.RolId == 4 || model.RolId == 5)
+                {
+                    <RadzenRequiredValidator Component="AmirlikId" Text="Amirlik seçimi zorunludur" Popup="true" DefaultValue="0" />
+                }
+            </div>
+        }
+
+        <div class="col-md-12 mb-3">
+            <RadzenLabel Text="Hesap Durumu" Component="AktifMi" style="margin-right: 10px;" />
+            <RadzenSwitch @bind-Value="model.AktifMi" Name="AktifMi" />
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-12 text-end">
+            <RadzenButton ButtonType="ButtonType.Submit" Text="Kaydet" Icon="save" ButtonStyle="ButtonStyle.Success" />
+            <RadzenButton Text="İptal" ButtonStyle="ButtonStyle.Light" Click="@((args) => DialogService.Close(false))" />
+        </div>
+    </div>
+</RadzenTemplateForm>
+
+@code {
+    [Parameter] public int PersonelId { get; set; }
+    List<Amirlikler_aip6> amirlikler = new();
+    PersonelEditDto_aip6 model = new();
+
+    // Kişinin diyaloğu ilk açtığındaki rolü (Müdür müydü, Memur muydu?)
+    int _baslangicRolId = 0;
+
+    List<Roller_aip6> roller = new()
+    {
+        // new Roller_aip6 { Id=1, Ad="Daire Başkanı" },
+        new Roller_aip6 { Id=2, Ad="Müdür" },
+        new Roller_aip6 { Id=3, Ad="Müdür Yardımcısı" },
+        new Roller_aip6 { Id=4, Ad="Amir" },
+        new Roller_aip6 { Id=5, Ad="Memur" },
+        new Roller_aip6 { Id=6, Ad="Admin" },
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        var request = new IdRequest_aip6 { Id = PersonelId };
+        var response = await Http.PostAsJsonAsync("api/personel/getir", request);
+        if (response.IsSuccessStatusCode)
+        {
+            model = await response.Content.ReadFromJsonAsync<PersonelEditDto_aip6>() ?? new();
+
+            // 1. ÖNEMLİ: Kişinin ilk rolünü hafızaya alıyoruz.
+            _baslangicRolId = model.RolId;
+        }
+
+        try
+        {
+            var amirlikResponse = await Http.PostAsJsonAsync("api/personel/amirlikler", new { });
+            if (amirlikResponse.IsSuccessStatusCode)
+            {
+                amirlikler = await amirlikResponse.Content.ReadFromJsonAsync<List<Amirlikler_aip6>>() ?? new();
+            }
+        }
+        catch (Exception ex) { Console.WriteLine("Amirlikler hatası: " + ex.Message); }
+    }
+
+    // Amirlik Kutusunun Görünme Mantığı
+    bool AmirlikKutusuGosterilsinMi(int secilenRolId)
+    {
+        // 1. Müdür(2) veya Müdür Yrd(3) seçildiyse -> KESİNLİKLE GİZLE.
+        if (secilenRolId == 2 || secilenRolId == 3) return false;
+
+        // 2. Amir(4) veya Memur(5) seçildiyse -> GÖSTER.
+        if (secilenRolId == 4 || secilenRolId == 5) return true;
+
+        // 3. Admin(6) seçildiyse -> GEÇMİŞİNE BAKARAK KARAR VER.
+        if (secilenRolId == 6)
+        {
+            // Eğer bu adam aslında Müdür(2) veya Müdür Yrd(3) idiyse -> GİZLE.
+            if (_baslangicRolId == 2 || _baslangicRolId == 3)
+            {
+                return false;
+            }
+
+            // Değilse (Memurdur, Amirdir veya zaten Admindir) -> GÖSTER (Amirliği değişebilir).
+            return true;
+        }
+
+        return false;
+    }
+
+    void OnRolChange(int rolId)
+    {
+        // Eğer kutu gizleniyorsa, arka planda kalan amirlik verisini temizle.
+        if (!AmirlikKutusuGosterilsinMi(rolId))
+        {
+            model.AmirlikId = null;
+        }
+    }
+
+    async Task OnSubmit(PersonelEditDto_aip6 args)
+    {
+        try
+        {
+            // Son güvenlik kontrolü: Eğer kutu gizliyse AmirlikId null gitmeli.
+            if (!AmirlikKutusuGosterilsinMi(args.RolId))
+            {
+                args.AmirlikId = null;
+            }
+
+            var response = await Http.PutAsJsonAsync("api/personel/guncelle", args);
+
+            if (response.IsSuccessStatusCode)
+            {
+                NotificationService.Notify(NotificationSeverity.Success, "Başarılı", "Personel güncellendi.");
+                DialogService.Close(true);
+            }
+            else
+            {
+                var errorMsg = await response.Content.ReadAsStringAsync();
+                NotificationService.Notify(NotificationSeverity.Error, "Hata", "Kaydetme başarısız: " + errorMsg);
+            }
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message);
+        }
+    }
+}

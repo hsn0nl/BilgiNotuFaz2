@@ -1,0 +1,130 @@
+﻿@page "/admin/basliklar"
+@using KurumsalBilgiNotu.Shared.DTOs
+@using KurumsalBilgiNotu.Client.Services
+
+@inject BaslikClientService BaslikService
+@inject DialogService DialogService
+@inject NotificationService NotificationService
+
+<style>
+    @@media (min-width: 769px) {
+        .mobile-list {
+            display: none !important;
+        }
+
+        .desktop-grid {
+            display: block !important;
+        }
+    }
+
+    @@media (max-width: 768px) {
+        .mobile-list {
+            display: block !important;
+        }
+
+        .desktop-grid {
+            display: none !important;
+        }
+    }
+
+    .status-badge {
+        float: right;
+    }
+</style>
+
+<RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Class="mb-3">
+    <RadzenText TextStyle="TextStyle.H5" TagName="TagName.H3" Class="m-0">Başlık Tanımları</RadzenText>
+    <RadzenButton Icon="add" Text="Yeni Başlık" ButtonStyle="ButtonStyle.Primary" Click="@(() => OpenDialog(new BaslikDto_aip6 { AktifMi = true }))" />
+</RadzenStack>
+
+<div class="desktop-grid">
+    <RadzenCard>
+        <RadzenDataGrid @ref="grid" Data="@items" Count="@totalCount" LoadData="@LoadData"
+                        PageSize="10" AllowPaging="true" AllowSorting="true" IsLoading="@isLoading" EmptyText="Kayıt yok.">
+            <Columns>
+                <RadzenDataGridColumn TItem="BaslikDto_aip6" Property="Id" Title="ID" Width="70px" />
+                <RadzenDataGridColumn TItem="BaslikDto_aip6" Property="Ad" Title="Başlık" />
+                <RadzenDataGridColumn TItem="BaslikDto_aip6" Property="AktifMi" Title="Durum" Width="120px">
+                    <Template Context="data">
+                        <RadzenBadge BadgeStyle="@(data.AktifMi? BadgeStyle.Success: BadgeStyle.Danger)" Text="@(data.AktifMi ? "Aktif" : "Pasif")" />
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="BaslikDto_aip6" TextAlign="TextAlign.Right" Width="120px">
+                    <Template Context="data">
+                        <RadzenButton Icon="edit" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Medium" Class="me-1" Click="@(() => OpenDialog(data))" />
+                        <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Medium" Click="@(() => Sil(data))" />
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    </RadzenCard>
+</div>
+
+<div class="mobile-list">
+    <RadzenDataList Data="@items" Count="@totalCount" LoadData="@LoadData" AllowPaging="true" PageSize="10" IsLoading="@isLoading" WrapItems="true">
+        <Template Context="data">
+            <RadzenCard Class="mb-3 shadow-sm" Style="border-left: 4px solid #4340d2;">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small">ID: @data.Id</span>
+                    <RadzenBadge BadgeStyle="@(data.AktifMi? BadgeStyle.Success: BadgeStyle.Danger)" Text="@(data.AktifMi ? "Aktif" : "Pasif")" />
+                </div>
+
+                <RadzenText TextStyle="TextStyle.Subtitle1" Class="fw-bold mb-3">@data.Ad</RadzenText>
+
+                <div class="d-flex justify-content-end gap-2 border-top pt-2">
+                    <RadzenButton Icon="edit" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@(() => OpenDialog(data))" />
+                    <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" Click="@(() => Sil(data))" />
+                </div>
+            </RadzenCard>
+        </Template>
+    </RadzenDataList>
+</div>
+
+@code {
+    RadzenDataGrid<BaslikDto_aip6> grid;
+    IEnumerable<BaslikDto_aip6> items;
+    int totalCount;
+    bool isLoading;
+
+    async Task LoadData(LoadDataArgs args)
+    {
+        isLoading = true;
+        try
+        {
+            var req = new BaslikListeRequest_aip6 { Skip = args.Skip ?? 0, Take = args.Top ?? 10 };
+            var res = await BaslikService.Listele(req);
+            items = res.Items; totalCount = res.TotalCount;
+        }
+        catch (Exception ex) { NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message); }
+        isLoading = false;
+    }
+
+    async Task OpenDialog(BaslikDto_aip6 orjinalModel)
+    {
+        BaslikDto_aip6 kopyaModel = new() { Id = orjinalModel.Id, Ad = orjinalModel.Ad, AktifMi = orjinalModel.AktifMi };
+        var result = await DialogService.OpenAsync(kopyaModel.Id == 0 ? "Yeni Başlık" : "Düzenle", ds =>
+            @<RadzenTemplateForm Data="@kopyaModel" Submit="@(async (BaslikDto_aip6 args) => { await BaslikService.Kaydet(args); ds.Close(true); })">
+    <div class="row">
+        <div class="col-12 mb-3">
+            <RadzenText TextStyle="TextStyle.Subtitle2">Başlık Adı</RadzenText>
+            <RadzenTextBox style="width: 100%" @bind-Value="kopyaModel.Ad" Name="Ad" />
+            <RadzenRequiredValidator Component="Ad" Text="Zorunlu" Popup="true" />
+        </div>
+        <div class="col-12 mb-3"><RadzenLabel Text="Aktif Mi?" Component="AktifMi" class="me-2" /><RadzenSwitch @bind-Value="kopyaModel.AktifMi" Name="AktifMi" /></div>
+        <div class="col-12 text-end">
+            <RadzenButton ButtonType="ButtonType.Submit" Text="Kaydet" Icon="save" ButtonStyle="ButtonStyle.Success" />
+            <RadzenButton Text="İptal" ButtonStyle="ButtonStyle.Light" Click="@(() => ds.Close(false))" Class="ms-2" />
+        </div>
+    </div>
+</RadzenTemplateForm>
+        , new DialogOptions() { Width = "95%", Height = "auto" });
+
+        if (result == true) await LoadData(new LoadDataArgs());
+    }
+
+    async Task Sil(BaslikDto_aip6 model)
+    {
+        var confirm = await DialogService.Confirm("Silmek istediğinize emin misiniz?", "Onay", new ConfirmOptions { OkButtonText = "Sil", CancelButtonText = "Vazgeç" });
+        if (confirm == true) { await BaslikService.Sil(model.Id); await LoadData(new LoadDataArgs()); }
+    }
+}

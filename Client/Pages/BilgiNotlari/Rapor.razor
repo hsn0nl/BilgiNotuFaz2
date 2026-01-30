@@ -1,0 +1,269 @@
+﻿@page "/bilgi-notu/rapor/{Id:int}"
+@layout EmptyLayout
+@using KurumsalBilgiNotu.Shared.DTOs
+@using KurumsalBilgiNotu.Client.Services
+@inject BilgiNotuClientService BilgiNotuService
+@inject NavigationManager NavManager
+
+<style>
+    /* ------------------------------------------------ */
+    /* 1. GENEL AYARLAR (EKRAN VE YAZICI ORTAK) */
+    /* ------------------------------------------------ */
+    body { 
+        background-color: #525659; 
+        font-family: 'Times New Roman', serif; 
+        margin: 0; 
+        padding: 0;
+    }
+
+    /* ------------------------------------------------ */
+    /* 2. YAZICI AYARLARI (KRİTİK KISIM) */
+    /* ------------------------------------------------ */
+    @@media print {
+        /* Tarayıcının kendi header/footer/tarih yazılarını ve boşluklarını siler */
+        @@page{ 
+            size: A4; 
+            margin: 0; /* KENAR BOŞLUĞUNU SIFIRLA */
+        }
+        
+        body { 
+            background-color: white !important; 
+            margin: 0 !important; 
+            padding: 0 !important;
+            -webkit-print-color-adjust: exact !important; 
+            print-color-adjust: exact !important; 
+        }
+
+        /* Ekranda görünen butonları gizle */
+        .no-print { display: none !important; }
+
+        /* A4 Sayfasını yazıcıda tam kağıda oturt */
+        .a4-page {
+            width: 210mm;
+            height: 296mm; /* 297mm yerine 1mm tolerans */
+            margin: 0 !important;
+            padding: 0 !important;
+            box-shadow: none !important;
+            border: none !important;
+            page-break-after: always;
+            position: relative;
+            background: white;
+        }
+    }
+
+    /* ------------------------------------------------ */
+    /* 3. EKRAN ÖNİZLEME AYARLARI */
+    /* ------------------------------------------------ */
+    /* Sadece ekranda gölgeli ve ortalı dursun */
+    @@media screen {
+        .a4-page {
+            width: 210mm;
+            height: 297mm;
+            background: white;
+            margin: 20px auto;
+            box-shadow: 0 0 15px rgba(0,0,0,0.5);
+            position: relative;
+            box-sizing: border-box;
+        }
+    }
+
+    /* ------------------------------------------------ */
+    /* 4. TASARIM DETAYLARI */
+    /* ------------------------------------------------ */
+
+    /* MAVİ ÇERÇEVE KUTUSU */
+    .page-content-wrapper {
+        /* Sayfanın tam ortasına yerleştir */
+        position: absolute;
+        top: 5mm;  /* Kağıdın tepesinden 5mm boşluk bırak (Yazıcı kesmesin diye) */
+        left: 5mm; /* Soldan 5mm */
+        right: 5mm; /* Sağdan 5mm */
+        bottom: 5mm; /* Alttan 5mm */
+        
+        /* Çerçeve Özellikleri */
+        border: 3px double #104a8e; /* Çift Çizgi */
+        padding: 5mm; /* Yazıların çerçeveye yapışmaması için */
+        box-sizing: border-box;
+    }
+
+    /* Tablo */
+    .header-table { 
+        width: 100%; 
+        border-collapse: collapse; 
+        margin-bottom: 25px;
+        border: 2px solid #104a8e; /* Tablonun kendi çerçevesi */
+    }
+
+    .header-table th, .header-table td { 
+        border: 1px solid white; 
+        padding: 6px 10px; 
+        color: white; 
+    }
+    
+    .header-title { 
+        background-color: #104a8e !important; 
+        text-align: center; 
+        font-weight: bold; 
+        font-size: 16pt; 
+        padding: 10px; 
+        border-bottom: 2px solid white; 
+        -webkit-print-color-adjust: exact !important;
+    }
+    
+    .header-label { 
+        background-color: #104a8e !important;
+        font-weight: bold; 
+        width: 15%; 
+        text-transform: uppercase; 
+        font-size: 11pt; 
+        border-right: 2px solid white !important; 
+        -webkit-print-color-adjust: exact !important;
+    }
+    
+    .header-value { 
+        background-color: #104a8e !important;
+        font-size: 11pt;
+        width: 85%;
+        -webkit-print-color-adjust: exact !important;
+    }
+
+    .content-area { 
+        font-size: 12pt; 
+        line-height: 1.5; 
+        color: black; 
+        text-align: justify; 
+    }
+
+    .gelisme-item { margin-bottom: 15px; }
+
+    /* Footer Şeridi */
+    .footer-bar {
+        position: absolute;
+        bottom: 0; /* Wrapper'ın en altına yapış */
+        left: 0;
+        width: 100%;
+        height: 35px;
+        background-color: #104a8e !important;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-weight: bold;
+        font-size: 11pt;
+        letter-spacing: 1px;
+        -webkit-print-color-adjust: exact !important;
+        z-index: 10;
+    }
+
+    .footer-logo-left {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        height: 55px;
+        z-index: 20;
+        background: white;
+        padding-right: 5px;
+    }
+
+    .footer-logo-right {
+        position: absolute;
+        bottom: 0;
+        right: 0;
+        height: 70px;
+        z-index: 20;
+    }
+</style>
+
+<div class="no-print" style="text-align: center; padding: 15px; background: #333; position: sticky; top: 0; z-index: 9999;">
+    <button onclick="window.print()" style="padding: 10px 20px; font-size: 16px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; margin-right: 10px;">
+        YAZDIR / PDF KAYDET
+    </button>
+    <button onclick="window.close()" style="padding: 10px 20px; font-size: 16px; background: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer;">
+        PENCEREYİ KAPAT
+    </button>
+</div>
+
+@if (detay != null)
+{
+    <div class="a4-page">
+        <div class="page-content-wrapper">
+
+            <table class="header-table">
+                <tr><td colspan="2" class="header-title">BİLGİ NOTU</td></tr>
+                <tr>
+                    <td class="header-label">BAŞLIK</td>
+                    <td class="header-value">@detay.Baslik</td>
+                </tr>
+                <tr>
+                    <td class="header-label">TARİH</td>
+                    <td class="header-value">@detay.Tarih.ToString("dd.MM.yyyy")</td>
+                </tr>
+                <tr>
+                    <td class="header-label">BİRİM</td>
+                    <td class="header-value">@detay.BirimAdi</td>
+                </tr>
+            </table>
+
+            <div class="content-area">
+                <div style="margin-bottom: 25px;">
+                    @detay.Konu
+                </div>
+
+                @foreach (var g in secilenGelismeler)
+                {
+                    <div class="gelisme-item">
+                        <strong>@g.Tarih.ToString("dd.MM.yyyy HH:mm")</strong> - @g.Aciklama
+                        <br />
+                        <span style="font-style: italic; color: #555; font-size: 10pt;">(@g.EkleyenAd)</span>
+                    </div>
+                }
+            </div>
+
+            <img src="images/ibb-logo-sol.png" class="footer-logo-left" onerror="this.style.display='none'" />
+
+            <div class="footer-bar">
+                İSTANBUL BÜYÜKŞEHİR BELEDİYESİ
+            </div>
+
+            <img src="images/ibb-logo-sag.png" class="footer-logo-right" onerror="this.style.display='none'" />
+
+        </div>
+    </div>
+}
+else
+{
+    <p style="color:white; text-align:center; padding-top:50px;">Rapor Hazırlanıyor...</p>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+    BilgiNotuDetayDto_aip6? detay;
+    List<GelismeDto_aip6> secilenGelismeler = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        detay = await BilgiNotuService.GetDetay(Id);
+
+        if (detay != null)
+        {
+            // URL'den ID'leri manuel oku
+            try
+            {
+                var uri = NavManager.ToAbsoluteUri(NavManager.Uri);
+                var query = uri.Query;
+
+                if (!string.IsNullOrEmpty(query))
+                {
+                    var idParam = query.TrimStart('?').Split('&').FirstOrDefault(p => p.StartsWith("ids="));
+                    if (idParam != null)
+                    {
+                        var idString = idParam.Substring(4);
+                        var idList = idString.Split(',').Select(int.Parse).ToList();
+                        secilenGelismeler = detay.Gelismeler.Where(g => idList.Contains(g.Id)).ToList();
+                    }
+                }
+            }
+            catch { }
+        }
+    }
+}

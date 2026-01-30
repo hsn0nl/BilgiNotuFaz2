@@ -1,0 +1,177 @@
+﻿@using KurumsalBilgiNotu.Shared.DTOs
+@using KurumsalBilgiNotu.Client.Services
+@using Radzen
+@using Radzen.Blazor
+@inject BilgiNotuClientService BilgiNotuService
+@inject DialogService DialogService
+@inject NotificationService NotificationService
+@inject IJSRuntime JSRuntime
+
+<div class="row">
+    <div class="col-12 mb-3">
+        <RadzenText TextStyle="TextStyle.Subtitle2">Taslak Başlığı</RadzenText>
+        <RadzenTextBox @bind-Value="Model.Baslik" Style="width: 100%" Placeholder="Örn: 26 Ocak Tarihli Müdür Özeti" />
+    </div>
+
+    <div class="col-12">
+        <RadzenHtmlEditor @ref="editor" @bind-Value="Model.IcerikHtml" style="height: calc(100vh - 220px);" UploadUrl="upload/image" Execute="@OnExecute">
+
+            <RadzenHtmlEditorUndo />
+            <RadzenHtmlEditorRedo />
+            <RadzenHtmlEditorSeparator />
+
+            <RadzenHtmlEditorFontName />
+            <RadzenHtmlEditorFontSize />
+            <RadzenHtmlEditorFormatBlock />
+            <RadzenHtmlEditorSeparator />
+
+            <RadzenHtmlEditorBold />
+            <RadzenHtmlEditorItalic />
+            <RadzenHtmlEditorUnderline />
+            <RadzenHtmlEditorStrikeThrough />
+            <RadzenHtmlEditorSeparator />
+
+            <RadzenHtmlEditorColor />
+            <RadzenHtmlEditorBackground />
+            <RadzenHtmlEditorRemoveFormat />
+            <RadzenHtmlEditorSeparator />
+
+            <RadzenHtmlEditorAlignLeft />
+            <RadzenHtmlEditorAlignCenter />
+            <RadzenHtmlEditorAlignRight />
+            <RadzenHtmlEditorJustify />
+            <RadzenHtmlEditorSeparator />
+
+            <RadzenHtmlEditorUnorderedList />
+            <RadzenHtmlEditorOrderedList />
+            <RadzenHtmlEditorIndent />
+            <RadzenHtmlEditorOutdent />
+            <RadzenHtmlEditorSeparator />
+
+            <RadzenHtmlEditorLink />
+            <RadzenHtmlEditorUnlink />
+            <RadzenHtmlEditorSeparator />
+
+            <RadzenHtmlEditorCustomTool CommandName="OzelResimEkle" Icon="add_photo_alternate" Title="Resim/Logo Yükle" />
+            <RadzenHtmlEditorCustomTool CommandName="TabloEkle" Icon="grid_on" Title="Tablo Ekle" />
+
+        </RadzenHtmlEditor>
+    </div>
+</div>
+
+<div class="row mt-3">
+    <div class="col-12 text-end">
+        <RadzenButton Text="İptal" ButtonStyle="ButtonStyle.Light" Click="@(() => DialogService.Close(false))" Class="me-2" />
+        <RadzenButton Text="Kaydet" Icon="save" ButtonStyle="ButtonStyle.Success" Click="@Kaydet" />
+    </div>
+</div>
+
+@code {
+    RadzenHtmlEditor? editor;
+
+    [Parameter]
+    public TaslakOlusturRequest_aip6 Model { get; set; } = new();
+
+    // *** BU BÖLÜM ÇOK ÖNEMLİ: JS ENJEKSİYONU ***
+    // Sayfa yüklenirken gerekli JS kodlarını tarayıcıya zorla ekliyoruz.
+    // index.html cache sorunu olsa bile bu yöntem çalışır.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            string scriptKodu = @"
+                window.editorHelpers = {
+                    savedRange: null,
+                    saveSelection: function () {
+                        var sel = window.getSelection();
+                        if (sel.rangeCount > 0) { this.savedRange = sel.getRangeAt(0); }
+                    },
+                    restoreSelection: function () {
+                        if (this.savedRange) {
+                            var sel = window.getSelection();
+                            sel.removeAllRanges();
+                            sel.addRange(this.savedRange);
+                        }
+                    }
+                };
+                window.getImageDimensions = (contentBase64) => {
+                    return new Promise((resolve) => {
+                        var img = new Image();
+                        img.onload = () => { resolve({ width: img.naturalWidth, height: img.naturalHeight }); };
+                        img.src = contentBase64;
+                    });
+                };
+            ";
+
+            try
+            {
+                await JSRuntime.InvokeVoidAsync("eval", scriptKodu);
+            }
+            catch { /* Hata olursa yut, muhtemelen zaten vardır */ }
+        }
+    }
+
+    async Task OnExecute(HtmlEditorExecuteEventArgs args)
+    {
+        // İmleç konumunu kaydet (Hata alsa bile devam et)
+        try { await JSRuntime.InvokeVoidAsync("editorHelpers.saveSelection"); } catch { }
+
+        if (args.CommandName == "OzelResimEkle")
+        {
+            await ResimEkleDialogAc();
+        }
+        else if (args.CommandName == "TabloEkle")
+        {
+            await TabloEkleDialogAc();
+        }
+    }
+
+    async Task ResimEkleDialogAc()
+    {
+        var sonuc = await DialogService.OpenAsync<ResimUploadDialog>("Resim Yükle", null,
+            new DialogOptions() { Width = "500px", Height = "auto" });
+
+        if (sonuc != null)
+        {
+            // İmleci geri yükle ve resmi yapıştır
+            try { await JSRuntime.InvokeVoidAsync("editorHelpers.restoreSelection"); } catch { }
+
+            if (editor != null)
+                await editor.ExecuteCommandAsync(HtmlEditorCommands.InsertHtml, sonuc.ToString());
+        }
+    }
+
+    async Task TabloEkleDialogAc()
+    {
+        var sonuc = await DialogService.OpenAsync<TabloEkleDialog>("Tablo Oluştur", null,
+            new DialogOptions() { Width = "400px", Height = "auto" });
+
+        if (sonuc != null)
+        {
+            // İmleci geri yükle ve tabloyu yapıştır
+            try { await JSRuntime.InvokeVoidAsync("editorHelpers.restoreSelection"); } catch { }
+
+            if (editor != null)
+                await editor.ExecuteCommandAsync(HtmlEditorCommands.InsertHtml, sonuc.ToString());
+        }
+    }
+
+    async Task Kaydet()
+    {
+        if (string.IsNullOrEmpty(Model.Baslik))
+        {
+            NotificationService.Notify(NotificationSeverity.Warning, "Uyarı", "Lütfen taslağa bir başlık veriniz.");
+            return;
+        }
+        try
+        {
+            await BilgiNotuService.TaslakKaydet(Model);
+            NotificationService.Notify(NotificationSeverity.Success, "Başarılı", "Taslak kaydedildi.");
+            DialogService.Close(true);
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message);
+        }
+    }
+}

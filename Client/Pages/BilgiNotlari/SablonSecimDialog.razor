@@ -1,0 +1,53 @@
+﻿@using KurumsalBilgiNotu.Shared.DTOs
+@using KurumsalBilgiNotu.Client.Services
+@inject SablonClientService SablonService
+@inject DialogService DialogService
+@inject UserStateService UserState
+
+<RadzenText TextStyle="TextStyle.Body1" Class="mb-3">Lütfen kullanmak istediğiniz şablonu seçiniz:</RadzenText>
+
+@if (sablonlar == null)
+{
+    <p>Yükleniyor...</p>
+}
+else
+{
+    <RadzenDataList Data="@sablonlar" TItem="RaporSablonDto_aip6" WrapItems="true">
+        <Template Context="sablon">
+            <RadzenCard Style="width: 100%; cursor: pointer; border: 1px solid #e5e7eb;" Class="mb-2 p-3 hover-card" @onclick="@(() => Sec(sablon))">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="fw-bold">@sablon.Ad</span>
+                    @if (sablon.VarsayilanMi)
+                    {
+                        <RadzenBadge BadgeStyle="BadgeStyle.Info" Text="Sistem" />
+                    }
+                    else
+                    {
+                        <RadzenBadge BadgeStyle="BadgeStyle.Success" Text="Kişisel" />
+                    }
+                </div>
+            </RadzenCard>
+        </Template>
+    </RadzenDataList>
+}
+
+<style>
+    .hover-card:hover {
+        background-color: #f3f4f6;
+        border-color: #3b82f6 !important;
+    }
+</style>
+
+@code {
+    List<RaporSablonDto_aip6> sablonlar;
+
+    protected override async Task OnInitializedAsync()
+    {
+        sablonlar = await SablonService.GetSablonlar(UserState.CurrentUser.Id);
+    }
+
+    void Sec(RaporSablonDto_aip6 secilen)
+    {
+        DialogService.Close(secilen);
+    }
+}

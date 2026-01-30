@@ -1,0 +1,543 @@
+﻿@page "/arsiv"
+@using KurumsalBilgiNotu.Shared.DTOs
+@using KurumsalBilgiNotu.Client.Services
+@inject ArsivClientService ArsivService
+@inject UserStateService UserState
+@inject NavigationManager NavManager
+@inject DialogService DialogService
+@inject NotificationService NotificationService
+@inject IJSRuntime JSRuntime
+@implements IDisposable
+
+<style>
+    /* --- ORTAK STİLLER --- */
+    .archive-header {
+        background: linear-gradient(135deg, #475569 0%, #334155 100%);
+        color: white;
+        padding: 2rem;
+        border-radius: 1rem;
+        margin-bottom: 2rem;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        position: relative;
+        overflow: hidden;
+    }
+
+    .archive-icon-bg {
+        position: absolute;
+        right: 20px;
+        top: 50%;
+        transform: translateY(-50%);
+        opacity: 0.1;
+        font-size: 8rem !important;
+        color: white;
+    }
+
+    /* Filtre Alanı */
+    .filter-container {
+        display: flex;
+        gap: 15px;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 20px;
+    }
+
+    .search-wrapper {
+        flex: 1;
+        position: relative;
+        background: white;
+        border-radius: 50px;
+        padding: 5px 20px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        border: 1px solid #e2e8f0;
+        display: flex;
+        align-items: center;
+        transition: all 0.3s ease;
+    }
+
+    .date-wrapper {
+        width: 260px;
+        flex-shrink: 0;
+        position: relative;
+        background: white;
+        border-radius: 50px;
+        padding: 5px 20px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        border: 1px solid #e2e8f0;
+        display: flex;
+        align-items: center;
+    }
+
+    .custom-search-input {
+        border: none !important;
+        box-shadow: none !important;
+        background: transparent !important;
+        width: 100%;
+        font-size: 1rem;
+        color: #334155;
+        padding: 10px 0 !important;
+    }
+
+        .custom-search-input:focus {
+            outline: none !important;
+        }
+
+    /* --- MASAÜSTÜ TABLO STİLLERİ --- */
+    .rz-datatable-data td .rz-cell-data {
+        font-size: 0.95rem;
+    }
+
+    .rz-datatable-data tr {
+        cursor: pointer;
+    }
+
+        .rz-datatable-data tr:hover td {
+            background-color: #f1f5f9 !important;
+        }
+
+    .detail-badge-container {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .detail-grid th {
+        background-color: #f8fafc !important;
+        color: #64748b !important;
+        font-size: 0.8rem;
+        text-transform: uppercase;
+    }
+
+    .detail-grid td {
+        vertical-align: middle;
+        padding: 12px !important;
+    }
+
+    /* --- MOBİL KART TASARIMI (YENİ) --- */
+    .mobile-card {
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        margin-bottom: 1rem;
+        border-left: 6px solid #3b82f6; /* Sol taraftaki mavi şerit */
+        overflow: hidden;
+        transition: transform 0.2s;
+    }
+
+        .mobile-card:active {
+            transform: scale(0.98);
+        }
+
+    .mobile-card-header {
+        padding: 1rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+    }
+
+    .mobile-card-body {
+        padding: 0 1rem 1rem 1rem;
+    }
+
+    .mobile-card-footer {
+        background-color: #f8fafc;
+        padding: 0.8rem 1rem;
+        text-align: right;
+        border-top: 1px solid #e2e8f0;
+    }
+
+    /* Mobilde iç dosya listesi */
+    .mobile-file-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.8rem;
+        border-bottom: 1px solid #f1f5f9;
+    }
+
+        .mobile-file-item:last-child {
+            border-bottom: none;
+        }
+
+    /* Responsive Ayarlar */
+    @@media (max-width: 768px) {
+        .archive-header {
+            padding: 1.5rem;
+            text-align: center;
+        }
+
+            .archive-header .d-flex {
+                flex-direction: column;
+                gap: 1rem;
+            }
+
+        .archive-icon-bg {
+            font-size: 5rem !important;
+            opacity: 0.05;
+            top: 20%;
+        }
+
+        .filter-container {
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .search-wrapper, .date-wrapper {
+            width: 100% !important;
+            margin: 0;
+        }
+    }
+</style>
+
+<div class="archive-header animated fadeInDown">
+    <RadzenIcon Icon="inventory_2" Class="archive-icon-bg" />
+    <div class="position-relative d-flex justify-content-between align-items-center" style="z-index: 2;">
+        <div class="text-center text-md-start w-100">
+            <RadzenText TextStyle="TextStyle.H3" Style="font-weight: 800; margin-bottom: 0.5rem; color:white;">Bilgi Notu Arşivi</RadzenText>
+            <RadzenText TextStyle="TextStyle.Body1" Style="opacity: 0.9; color: #cbd5e1;">
+                Sistemdeki dosyalar otomatik olarak <strong>başlıklarına göre</strong> klasörlenmiştir.
+            </RadzenText>
+
+            <div class="d-block d-md-none mt-3">
+                <RadzenButton Text="Eski Belge Tara/Yükle" Icon="create_new_folder" ButtonStyle="ButtonStyle.Light" Variant="Variant.Outlined"
+                              Click="@DosyaYuklemeDialogAc" Class="bg-transparent text-white border-white w-100" />
+            </div>
+        </div>
+
+        <RadzenButton Text="Eski Belge Tara/Yükle" Icon="create_new_folder" ButtonStyle="ButtonStyle.Light" Variant="Variant.Outlined"
+                      Click="@DosyaYuklemeDialogAc" Class="d-none d-md-inline-flex bg-transparent text-white border-white" />
+    </div>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-lg-10 col-12">
+        <div class="filter-container animated fadeInUp">
+            <div class="search-wrapper">
+                <RadzenIcon Icon="search" Class="search-icon me-2" style="color:#64748b;" />
+                <RadzenTextBox Placeholder="Klasör, dosya adı veya içerik ara..."
+                               @oninput=@(args => AramaMetniDegisti(args.Value.ToString()))
+                               Class="custom-search-input" />
+            </div>
+            <div class="date-wrapper">
+                <div class="d-flex align-items-center w-100">
+                    <RadzenIcon Icon="calendar_today" style="color:#64748b; margin-right: 8px; font-size: 1.2rem;" />
+                    <RadzenDatePicker @bind-Value="filtreTarih" Change="@(args => AramaYap())"
+                                      DateFormat="dd.MM.yyyy" Placeholder="Tarih Seçiniz"
+                                      Class="w-100 border-0 shadow-none bg-transparent" Style="padding:0; font-size: 0.95rem;" AllowClear="true" />
+                </div>
+            </div>
+        </div>
+
+        @if (isSearching)
+        {
+            <div class="text-center mb-3"><RadzenProgressBarCircular Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" Size="ProgressBarCircularSize.Small" /></div>
+        }
+    </div>
+</div>
+
+@if (isListLoading && grupluListe.Count == 0)
+{
+    <div class="d-flex justify-content-center p-5"><div class="spinner-border text-primary" role="status"></div></div>
+}
+else
+{
+    <div class="d-none d-md-block">
+        <RadzenCard class="shadow-sm animated fadeIn" style="border-radius: 12px; border: none; padding: 0;">
+            <RadzenDataGrid @ref="anaGrid" Data="@grupluListe" TItem="ArsivGrupViewModel" AllowPaging="true" PageSize="10"
+                            ExpandMode="DataGridExpandMode.Single" RowRender="@RowRender" RowClick="@OnRowClick">
+                <Columns>
+                    <RadzenDataGridColumn TItem="ArsivGrupViewModel" Width="60px" Sortable="false" TextAlign="TextAlign.Center">
+                        <Template Context="grup"><RadzenIcon Icon="folder" Style="color: #f59e0b; font-size: 1.6rem;" /></Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="ArsivGrupViewModel" Property="Baslik" Title="Dosya Grubu / Başlık">
+                        <Template Context="grup">
+                            <span class="fw-bold text-dark" style="font-size: 1.05rem;">@grup.Baslik</span>
+                            <span class="badge bg-light text-dark ms-2 border" style="font-weight:normal;">@grup.DosyaSayisi Dosya</span>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="ArsivGrupViewModel" Property="SonGuncelleme" Title="Son İşlem" Width="140px">
+                        <Template Context="grup"><span class="text-muted">@grup.SonGuncelleme.ToString("dd.MM.yyyy")</span></Template>
+                    </RadzenDataGridColumn>
+                </Columns>
+                <Template Context="grup">
+                    <div class="p-3" style="background: #f8fafc; border-top: 1px solid #e2e8f0;">
+                        <RadzenDataGrid Data="@grup.Dosyalar" TItem="ArsivListeDto" Class="detail-grid shadow-sm" Style="border-radius: 8px; border: 1px solid #e2e8f0; background:white;">
+                            <Columns>
+                                <RadzenDataGridColumn TItem="ArsivListeDto" Title="Belge Tipi" Width="180px">
+                                    <Template Context="file">
+                                        <div class="detail-badge-container">
+                                            <RadzenIcon Icon="@(file.Tur == BelgeTuru.SistemNotu ? "description" : "picture_as_pdf")"
+                                                        Style="@(file.Tur == BelgeTuru.SistemNotu ? "color: #0ea5e9; font-size: 1.2rem;" : "color: #ef4444; font-size: 1.2rem;")" />
+                                            @if (file.Tur == BelgeTuru.SistemNotu)
+                                            {
+                                                <RadzenBadge BadgeStyle="BadgeStyle.Info" IsPill="true" Text="Sistem Notu" Variant="Variant.Outlined" Style="font-size:0.75rem;" />
+                                            }
+                                            else
+                                            {
+
+                                                <RadzenBadge BadgeStyle="BadgeStyle.Danger" IsPill="true" Text="Taranmış PDF" Variant="Variant.Outlined" Style="font-size:0.75rem;" />
+                                            }
+                                        </div>
+                                    </Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn TItem="ArsivListeDto" Property="Tarih" Title="Yükleme Tarihi" Width="150px">
+                                    <Template Context="file"><span class="text-muted">@file.Tarih.ToString("dd.MM.yyyy HH:mm")</span></Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn TItem="ArsivListeDto" Property="DosyaAdi" Title="Dosya Adı / Konu">
+                                    <Template Context="file"><span class="fw-bold text-dark">@DosyaAdiniGuzellestir(file.DosyaAdi)</span></Template>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn TItem="ArsivListeDto" Width="110px" TextAlign="TextAlign.Center">
+                                    <Template Context="file">
+                                        @if (file.Tur == BelgeTuru.SistemNotu)
+                                        {
+                                            <RadzenButton Text="İncele" ButtonStyle="ButtonStyle.Light" Variant="Variant.Flat" Size="ButtonSize.Small" Icon="visibility" Click="@(() => NavManager.NavigateTo($"/bilgi-notu/detay/{file.Id}?mod=arsiv"))" />
+                                        }
+                                        else
+                                        {
+
+                                            <RadzenButton Text="Aç" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Flat" Size="ButtonSize.Small" Icon="open_in_new" Click="@(() => PdfAc(file.DosyaYolu))" />
+                                        }
+                                    </Template>
+                                </RadzenDataGridColumn>
+                            </Columns>
+                        </RadzenDataGrid>
+                    </div>
+                </Template>
+            </RadzenDataGrid>
+        </RadzenCard>
+    </div>
+
+    <div class="d-block d-md-none">
+        <RadzenDataList Data="@grupluListe" TItem="ArsivGrupViewModel" AllowPaging="true" PageSize="5" WrapItems="true">
+            <Template Context="grup">
+                <div class="mobile-card">
+                    <div class="mobile-card-header">
+                        <div>
+                            <RadzenText TextStyle="TextStyle.Subtitle1" Class="fw-bold text-dark m-0">
+                                @grup.Baslik
+                            </RadzenText>
+                            <div class="text-muted small mt-1">
+                                <RadzenIcon Icon="event" Style="font-size: 0.8rem; vertical-align: middle;" />
+                                Son İşlem: @grup.SonGuncelleme.ToString("dd.MM.yyyy")
+                            </div>
+                        </div>
+                        <RadzenBadge BadgeStyle="BadgeStyle.Light" Class="border" Text="@($"{grup.DosyaSayisi} Dosya")" />
+                    </div>
+
+                    @if (grup.MobileExpanded)
+                    {
+                        <div class="mobile-card-body animated fadeIn">
+                            <hr class="my-2" style="opacity: 0.1" />
+                            <div class="text-muted small mb-2 fw-bold">KLASÖR İÇERİĞİ:</div>
+
+                            @foreach (var file in grup.Dosyalar)
+                            {
+                                <div class="mobile-file-item">
+                                    <div class="d-flex align-items-center gap-2" style="overflow: hidden;">
+                                        <RadzenIcon Icon="@(file.Tur == BelgeTuru.SistemNotu ? "description" : "picture_as_pdf")"
+                                                    Style="@(file.Tur == BelgeTuru.SistemNotu ? "color: #0ea5e9; font-size: 1.2rem;" : "color: #ef4444; font-size: 1.2rem;")" />
+                                        <div class="text-truncate">
+                                            <div class="fw-bold text-dark text-truncate" style="font-size: 0.9rem;">
+                                                @DosyaAdiniGuzellestir(file.DosyaAdi)
+                                            </div>
+                                            <div class="text-muted" style="font-size: 0.75rem;">@file.Tarih.ToString("dd.MM HH:mm")</div>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        @if (file.Tur == BelgeTuru.SistemNotu)
+                                        {
+                                            <RadzenButton Icon="visibility" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall"
+                                                          Click="@(() => NavManager.NavigateTo($"/bilgi-notu/detay/{file.Id}?mod=arsiv"))" />
+                                        }
+                                        else
+                                        {
+                                            <RadzenButton Icon="open_in_new" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.ExtraSmall"
+                                                          Click="@(() => PdfAc(file.DosyaYolu))" />
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    <div class="mobile-card-footer">
+                        <RadzenButton Text="@(grup.MobileExpanded ? "GİZLE" : "İNCELE")"
+                                      Icon="@(grup.MobileExpanded ? "expand_less" : "expand_more")"
+                                      ButtonStyle="ButtonStyle.Light" Variant="Variant.Flat" Size="ButtonSize.Small"
+                                      Click="@(() => { grup.MobileExpanded = !grup.MobileExpanded; })" />
+                    </div>
+                </div>
+            </Template>
+        </RadzenDataList>
+    </div>
+}
+
+@code {
+    RadzenDataGrid<ArsivGrupViewModel>? anaGrid;
+    bool isListLoading = true;
+    bool isSearching = false;
+    List<ArsivListeDto> hamListe = new();
+    List<ArsivGrupViewModel> grupluListe = new();
+    string aramaKelimesi = "";
+    DateTime? filtreTarih;
+    private System.Timers.Timer? searchTimer;
+
+    // ViewModel'e MobileExpanded ekledik
+    public class ArsivGrupViewModel
+    {
+        public string Baslik { get; set; } = "";
+        public DateTime SonGuncelleme { get; set; }
+        public int DosyaSayisi { get; set; }
+        public List<ArsivListeDto> Dosyalar { get; set; } = new();
+        public bool MobileExpanded { get; set; } = false; // MOBİL İÇİN STATE
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        searchTimer = new System.Timers.Timer(600);
+        searchTimer.Elapsed += async (sender, e) => await InvokeAsync(AramaYap);
+        searchTimer.AutoReset = false;
+        await AramaYap();
+    }
+
+    void AramaMetniDegisti(string value) { aramaKelimesi = value; searchTimer?.Stop(); searchTimer?.Start(); isSearching = true; }
+
+    async Task AramaYap()
+    {
+        try
+        {
+            isListLoading = true; StateHasChanged();
+            hamListe = await ArsivService.Ara(aramaKelimesi);
+            if (filtreTarih.HasValue) { hamListe = hamListe.Where(x => x.Tarih.Date == filtreTarih.Value.Date).ToList(); }
+
+            grupluListe = hamListe
+                .GroupBy(x => x.Baslik.Trim(), StringComparer.OrdinalIgnoreCase)
+                .Select(g => new ArsivGrupViewModel
+                {
+                    Baslik = g.OrderByDescending(f => f.Tarih).First().Baslik,
+                    Dosyalar = g.OrderByDescending(f => f.Tarih).ToList(),
+                    DosyaSayisi = g.Count(),
+                    SonGuncelleme = g.Max(f => f.Tarih)
+                })
+                .OrderByDescending(g => g.SonGuncelleme).ToList();
+        }
+        catch (Exception ex) { NotificationService.Notify(NotificationSeverity.Error, "Hata", "Veriler yüklenemedi."); }
+        finally { isListLoading = false; isSearching = false; StateHasChanged(); }
+    }
+
+    async Task OnRowClick(DataGridRowMouseEventArgs<ArsivGrupViewModel> args) { await anaGrid.ExpandRow(args.Data); }
+    void RowRender(RowRenderEventArgs<ArsivGrupViewModel> args) { args.Expandable = true; }
+
+    string DosyaAdiniGuzellestir(string hamVeri)
+    {
+        if (string.IsNullOrEmpty(hamVeri)) return "";
+        if (!hamVeri.Contains("arsiv_belgeleri") && !hamVeri.Contains("_")) return hamVeri;
+        if (hamVeri.Contains("_")) { var parcalar = hamVeri.Split('_', 2); if (parcalar.Length > 1) return parcalar[1]; }
+        return hamVeri;
+    }
+
+    async Task PdfAc(string? yol) { if (!string.IsNullOrEmpty(yol)) await JSRuntime.InvokeVoidAsync("open", yol, "_blank"); }
+
+    // --- DIALOG VE UPLOAD ---
+    async Task DosyaYuklemeDialogAc()
+    {
+        await DialogService.OpenAsync("Eski Belge Tara/Yükle", ds =>
+        @<div class="p-3">
+            <div class="alert alert-info d-flex align-items-center gap-2 mb-4">
+                <RadzenIcon Icon="info" /> <div style="font-size: 0.85rem;">Belge OCR ile taranacak ve seçilen klasörün altına eklenecektir.</div>
+            </div>
+            <div class="mb-3">
+                <RadzenText TextStyle="TextStyle.Subtitle2" Class="mb-1">Grup / Klasör Başlığı</RadzenText>
+                <RadzenTextBox @bind-Value="yeniBelgeBaslik" Class="w-100" Placeholder="Örn: 2026 Faaliyet Raporları" />
+            </div>
+            <div class="mb-3">
+                <RadzenText TextStyle="TextStyle.Subtitle2" Class="mb-1">PDF Dosyası</RadzenText>
+                <InputFile OnChange="@DosyaSecildi" class="form-control" accept=".pdf" />
+            </div>
+            <div class="text-end mt-4 pt-2 border-top">
+                <RadzenButton Text="İptal" ButtonStyle="ButtonStyle.Light" Click="() => ds.Close(false)" Class="me-2" />
+                <RadzenButton Text="Yükle ve Tara" Icon="cloud_upload" ButtonStyle="ButtonStyle.Primary" Click="@(() => YukleVeKapat(ds))" IsBusy="@isUploading" BusyText="İşleniyor..." />
+            </div>
+        </div>);
+    }
+
+    IBrowserFile? secilenDosya;
+    string yeniBelgeBaslik = "";
+    string yeniDosyaAdi = "";
+    bool isUploading = false;
+    void DosyaSecildi(InputFileChangeEventArgs e) => secilenDosya = e.File;
+
+    async Task YukleVeKapat(DialogService ds)
+    {
+        // 1. Validasyon
+        if (secilenDosya == null || string.IsNullOrWhiteSpace(yeniBelgeBaslik))
+        {
+            NotificationService.Notify(NotificationSeverity.Warning, "Eksik Bilgi", "Lütfen tüm alanları doldurunuz.");
+            return;
+        }
+
+        // 2. Klasör Kontrolü
+        var mevcutKlasor = grupluListe.FirstOrDefault(g => g.Baslik.Equals(yeniBelgeBaslik, StringComparison.OrdinalIgnoreCase));
+        if (mevcutKlasor != null)
+        {
+            var onay = await DialogService.Confirm(
+                $"'{mevcutKlasor.Baslik}' klasörü zaten mevcut. Dosya buraya eklensin mi?",
+                "Klasör Bulundu",
+                new ConfirmOptions { OkButtonText = "Evet, Ekle", CancelButtonText = "İptal" });
+
+            if (onay != true) return;
+        }
+
+        // --- KESİN ÇÖZÜM BURASI ---
+
+        // Form penceresini hemen kapatıyoruz
+        ds.Close(true);
+
+        // Kullanıcıyı kilitleyen "Meşgul" ekranını açıyoruz
+        // Bu dialog kapatılamaz (Esc ve tıklama kapalı), işlem bitene kadar ekranda kalır.
+        DialogService.Open("", ds =>
+            @<div class="text-center p-4">
+            <RadzenProgressBarCircular Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" Size="ProgressBarCircularSize.Medium" />
+            <div class="mt-3 fw-bold">Belge Taranıyor ve Yükleniyor...</div>
+            <div class="text-muted small">Lütfen bekleyiniz, bu işlem dosya boyutuna göre sürebilir.</div>
+        </div>,
+        new DialogOptions
+        {
+            ShowTitle = false,
+            Style = "min-height:auto;min-width:auto;width:auto",
+            CloseDialogOnEsc = false,
+            CloseDialogOnOverlayClick = false
+        });
+
+        try
+        {
+            // İşlemi yap
+            using var content = new MultipartFormDataContent();
+            content.Add(new StreamContent(secilenDosya.OpenReadStream(20 * 1024 * 1024)), "dosya", secilenDosya.Name);
+            content.Add(new StringContent(yeniBelgeBaslik), "baslik");
+            // Dosya adı yoksa genel isim kullan
+            content.Add(new StringContent(string.IsNullOrWhiteSpace(yeniDosyaAdi) ? secilenDosya.Name : yeniDosyaAdi), "dosyaAdi");
+            content.Add(new StringContent(UserState.CurrentUser.Id.ToString()), "personelId");
+
+            await ArsivService.Yukle(content);
+
+            // İşlem bitti, Yükleniyor penceresini kapat (Son açılan dialogu kapatır)
+            DialogService.Close();
+
+            NotificationService.Notify(NotificationSeverity.Success, "Başarılı", "Belge arşivlendi.");
+
+            // Temizlik ve Yenileme
+            yeniBelgeBaslik = "";
+            yeniDosyaAdi = "";
+            secilenDosya = null;
+            await AramaYap();
+        }
+        catch (Exception ex)
+        {
+            // Hata olursa da yükleniyor penceresini kapatmalıyız
+            DialogService.Close();
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message);
+        }
+    }
+    public void Dispose() => searchTimer?.Dispose();
+}

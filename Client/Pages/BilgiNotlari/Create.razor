@@ -1,0 +1,381 @@
+﻿@page "/bilgi-notu/yeni"
+@using KurumsalBilgiNotu.Shared.DTOs
+@using KurumsalBilgiNotu.Client.Services
+@inject BilgiNotuClientService BilgiNotuService
+@inject BaslikClientService BaslikService
+@inject UserStateService UserState
+@inject NotificationService NotificationService
+@inject NavigationManager NavManager
+
+<style>
+    @@keyframes gradientAnimation {
+        0% {
+            background-position: 0% 50%;
+        }
+
+        50% {
+            background-position: 100% 50%;
+        }
+
+        100% {
+            background-position: 0% 50%;
+        }
+    }
+
+    .personel-card {
+        display: flex;
+        align-items: center;
+        background: linear-gradient(270deg, #eef2ff, #f3e8ff, #e0e7ff);
+        background-size: 600% 600%;
+        animation: gradientAnimation 15s ease infinite;
+        border: 1px solid #c7d2fe;
+        border-radius: 50px;
+        padding: 6px 15px 6px 6px;
+        margin-bottom: 5px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        cursor: default;
+        user-select: none;
+        width: auto;
+    }
+
+    .personel-avatar {
+        width: 38px;
+        height: 38px;
+        background: linear-gradient(135deg, #4f46e5 0%, #9333ea 100%);
+        color: white;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 14px;
+        margin-right: 12px;
+    }
+
+    .personel-info {
+        display: flex;
+        flex-direction: column;
+        line-height: 1.2;
+        margin-right: 15px;
+    }
+
+    .personel-name {
+        font-weight: 700;
+        font-size: 0.9rem;
+        color: #1e1b4b;
+    }
+
+    .personel-unit {
+        font-size: 0.75rem;
+        color: #5b21b6;
+        font-weight: 500;
+    }
+
+    .delete-btn-custom {
+        color: #ef4444;
+        cursor: pointer;
+        width: 24px;
+        height: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        background-color: rgba(255,255,255,0.5);
+    }
+
+        .delete-btn-custom:hover {
+            background-color: #fee2e2;
+            transform: rotate(90deg);
+        }
+
+    /* Mobil Uyumluluk */
+    @@media (max-width: 768px) {
+        .personel-card {
+            width: 100%;
+            border-radius: 12px;
+        }
+
+        .personel-info {
+            flex: 1;
+        }
+
+        .btn-responsive-stack {
+            flex-direction: column !important;
+        }
+
+            .btn-responsive-stack .rz-button {
+                width: 100% !important;
+                margin-bottom: 5px;
+            }
+    }
+</style>
+
+<RadzenText TextStyle="TextStyle.H4" Class="mb-4" Style="font-weight:800; color:#333;">Yeni Bilgi Notu Oluştur</RadzenText>
+
+<RadzenCard Class="mb-4">
+    <div class="row mb-3">
+        <div class="col-12 col-md-12 mb-4">
+            <RadzenText TextStyle="TextStyle.Subtitle2" Class="mb-2">Başlık Tercihi</RadzenText>
+            <RadzenRadioButtonList @bind-Value="baslikSecimModu" TValue="int" Class="mb-2 d-flex flex-column flex-md-row gap-2" Change="@BaslikModuDegisti">
+                <Items>
+                    <RadzenRadioButtonListItem Text="Mevcut Başlıklardan Seç" Value="1" />
+                    <RadzenRadioButtonListItem Text="Yeni Başlık Oluştur" Value="2" />
+                </Items>
+            </RadzenRadioButtonList>
+
+            @if (baslikSecimModu == 1)
+            {
+                <RadzenDropDown Data="@basliklar" TextProperty="Ad" ValueProperty="Id"
+                                @bind-Value="model.BaslikId" Style="width: 100%"
+                                Placeholder="Listeden bir başlık seçiniz..."
+                                AllowClear="true" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" />
+            }
+            else
+            {
+                <RadzenTextBox @bind-Value="model.YeniBaslikAdi" Placeholder="Yeni başlık adını buraya yazınız..." Style="width: 100%" />
+            }
+        </div>
+
+        <div class="col-12 col-md-12">
+            <RadzenText TextStyle="TextStyle.Subtitle2" Class="mb-1">Konu (Açıklama)</RadzenText>
+            <RadzenTextArea @bind-Value="model.Konu" Rows="4" Style="width: 100%" Placeholder="İçerik..." />
+        </div>
+    </div>
+</RadzenCard>
+
+<RadzenCard Class="mb-4" Style="background-color: #f0fdf4; border: 1px solid #bbf7d0;">
+    <div class="d-flex align-items-center gap-3">
+        <div style="background-color: #dcfce7; padding: 10px; border-radius: 50%;">
+            <RadzenIcon Icon="hub" Style="font-size: 1.8rem; color: #16a34a;" />
+        </div>
+        <div>
+            <RadzenText TextStyle="TextStyle.Subtitle2" Class="m-0" Style="color: #166534; font-weight: 700;">
+                Akıllı Hiyerarşik İletim Sistemi
+            </RadzenText>
+            <RadzenText TextStyle="TextStyle.Caption" Class="m-0" Style="color: #15803d; line-height: 1.4;">
+                <ul style="margin: 5px 0 0 -15px; padding-left: 15px;">
+                    <li>Bilgi notu, <strong>kendi üst yöneticilerinize</strong> otomatik olarak iletilecektir.</li>
+                    <li>Aşağıdan eklediğiniz personellerin de <strong>bağlı oldukları üst yöneticiler</strong> (Amir, Müdür vb.) sisteme otomatik dahil edilecektir.</li>
+                </ul>
+            </RadzenText>
+        </div>
+    </div>
+</RadzenCard>
+
+<RadzenCard Class="mb-4">
+    <div class="d-flex align-items-center gap-2 mb-3">
+        <RadzenIcon Icon="group_add" IconColor="@Colors.Primary" />
+        <RadzenText TextStyle="TextStyle.H6" Class="m-0 text-primary">Ekstra Personel Ekle</RadzenText>
+    </div>
+
+    <div class="row align-items-end g-2">
+        <div class="col-12 col-md-4">
+            <RadzenText TextStyle="TextStyle.Caption" Class="mb-1" Style="color:gray">Birim Filtrele</RadzenText>
+            <RadzenDropDown Data="@amirlikler" @bind-Value="seciliAmirlik" Change="@OnAmirlikChange"
+                            Placeholder="Tüm Birimler" AllowClear="true" Style="width: 100%" />
+        </div>
+
+        <div class="col-12 col-md-5">
+            <RadzenText TextStyle="TextStyle.Caption" Class="mb-1" Style="color:gray">Personel Seç</RadzenText>
+            <RadzenDropDown Data="@filtrelenmisPersonelListesi" TextProperty="AdSoyad" ValueProperty="Id"
+                            @bind-Value="seciliPersonelIds" Placeholder="Kişileri seçiniz..."
+                            Style="width: 100%" Multiple="true" Chips="true" AllowFiltering="true"
+                            FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" />
+        </div>
+
+        <div class="col-12 col-md-3 btn-responsive-stack d-flex flex-column gap-1">
+            @if (!string.IsNullOrEmpty(seciliAmirlik))
+            {
+                <RadzenButton Text="Tüm Birimi Ekle" Icon="playlist_add" ButtonStyle="ButtonStyle.Info" Size="ButtonSize.Medium"
+                              Class="w-100" Click="@BirimdekilerinHepsiniEkle" Style="font-size: 0.8rem;" />
+            }
+            <RadzenButton Text="Listeye Ekle (Üstleriyle)" Icon="add" ButtonStyle="ButtonStyle.Success" Class="w-100"
+                          Click="@SecilenleriEkle" Disabled="@(seciliPersonelIds == null || !seciliPersonelIds.Any())" />
+        </div>
+    </div>
+</RadzenCard>
+
+<RadzenCard style="min-height: 100px; background-color: #f9fafb;">
+    <div class="d-flex align-items-center justify-content-between mb-3">
+        <div class="d-flex align-items-center gap-2">
+            <RadzenIcon Icon="checklist" IconColor="@Colors.Primary" />
+            <RadzenText TextStyle="TextStyle.H6" Class="m-0 text-primary">Eklenecek Kişiler (Üst Yöneticiler Dahil)</RadzenText>
+            <RadzenBadge BadgeStyle="BadgeStyle.Primary" IsPill="true" Text="@secilenPersoneller.Count.ToString()" />
+        </div>
+        @if (secilenPersoneller.Any())
+        {
+            <RadzenButton Text="Temizle" Icon="clear_all" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall" Click="@(() => secilenPersoneller.Clear())" />
+        }
+    </div>
+
+    <div class="d-flex flex-wrap gap-3">
+        @if (!secilenPersoneller.Any())
+        {
+            <div class="w-100 text-center py-4">
+                <RadzenText TextStyle="TextStyle.Body2" Style="color: #999;">Henüz kimse eklenmedi. Kişi seçip 'Listeye Ekle' butonuna basınız.</RadzenText>
+            </div>
+        }
+        else
+        {
+            @foreach (var p in secilenPersoneller)
+            {
+                <div class="personel-card">
+                    <div class="personel-avatar">@GetInitials(p.AdSoyad)</div>
+                    <div class="personel-info">
+                        <span class="personel-name">@p.AdSoyad</span>
+                        <span class="personel-unit">@ShortenUnit(p.BirimAdi)</span>
+                    </div>
+                    <div class="delete-btn-custom" @onclick="@(() => ListedenCikar(p))" title="Listeden Çıkar">
+                        <RadzenIcon Icon="close" Style="font-size: 1rem;" />
+                    </div>
+                </div>
+            }
+        }
+    </div>
+</RadzenCard>
+
+<div class="row mt-4 mb-5">
+    <div class="col-12 col-md-3">
+        <RadzenButton Text="KAYDET VE GÖNDER" Icon="send" ButtonStyle="ButtonStyle.Primary" Size="ButtonSize.Medium" Class="w-100" Click="@Kaydet" IsBusy="@isBusy" />
+    </div>
+</div>
+
+@code {
+    BilgiNotuEkleRequest_aip6 model = new();
+    List<BaslikDto_aip6> basliklar = new();
+    int baslikSecimModu = 1;
+    List<PersonelSecimDto_aip6> tumPersoneller = new();
+    List<string> amirlikler = new();
+    List<PersonelSecimDto_aip6> filtrelenmisPersonelListesi = new();
+
+    // Ekranda görünen ve kaydedilecek nihai liste
+    List<PersonelSecimDto_aip6> secilenPersoneller = new();
+
+    string seciliAmirlik;
+    IEnumerable<int> seciliPersonelIds;
+    bool isBusy = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // 1. Verileri Yükle
+        var baslikResult = await BaslikService.Listele(new BaslikListeRequest_aip6 { Take = 100 });
+        basliklar = baslikResult.Items;
+
+        tumPersoneller = await BilgiNotuService.GetPersonelSecimListesi();
+        amirlikler = tumPersoneller.Select(p => p.BirimAdi).Distinct().OrderBy(x => x).ToList();
+        filtrelenmisPersonelListesi = tumPersoneller.ToList();
+
+        // 2. KENDİ HİYERARŞİMİ GETİR (YENİ)
+        // Backend otomatiği kapattığı için, kendi yöneticilerimi burada listeye ekliyorum.
+        // Böylece onları da ekranda görüp silebilirsin.
+        if (UserState.CurrentUser != null)
+        {
+            await KendiYonetimZincirimiEkle(UserState.CurrentUser.Id);
+        }
+    }
+
+    async Task KendiYonetimZincirimiEkle(int benimId)
+    {
+        try
+        {
+            // Backend'den benim ve üstlerimin listesini al
+            var hiyerarsi = await BilgiNotuService.GetHiyerarşikListe(new List<int> { benimId });
+
+            foreach (var p in hiyerarsi)
+            {
+                // Listede yoksa ekle (Kendim dahil)
+                if (!secilenPersoneller.Any(x => x.Id == p.Id))
+                {
+                    secilenPersoneller.Insert(0, p);
+                }
+            }
+        }
+        catch { /* Hata olursa sessizce geç, kritik değil */ }
+    }
+
+    void BaslikModuDegisti()
+    {
+        if (baslikSecimModu == 1) model.YeniBaslikAdi = null;
+        else model.BaslikId = null;
+    }
+
+    void OnAmirlikChange(object value)
+    {
+        seciliPersonelIds = null;
+        filtrelenmisPersonelListesi = (value == null || string.IsNullOrEmpty(value.ToString()))
+            ? tumPersoneller.ToList()
+            : tumPersoneller.Where(p => p.BirimAdi == value.ToString()).ToList();
+    }
+
+    async Task SecilenleriEkle()
+    {
+        if (seciliPersonelIds == null || !seciliPersonelIds.Any()) return;
+
+        isBusy = true;
+        try
+        {
+            var idListesi = seciliPersonelIds.ToList();
+            var hiyerarsikListe = await BilgiNotuService.GetHiyerarşikListe(idListesi);
+
+            int eklenenSayisi = 0;
+            foreach (var p in hiyerarsikListe)
+            {
+                if (!secilenPersoneller.Any(x => x.Id == p.Id))
+                {
+                    secilenPersoneller.Insert(0, p);
+                    eklenenSayisi++;
+                }
+            }
+
+            if (eklenenSayisi > 0)
+                NotificationService.Notify(NotificationSeverity.Info, "Bilgi", $"{eklenenSayisi} kişi eklendi.");
+
+            seciliPersonelIds = null;
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message);
+        }
+        finally { isBusy = false; }
+    }
+
+    void BirimdekilerinHepsiniEkle()
+    {
+        if (string.IsNullOrEmpty(seciliAmirlik)) return;
+        var birimdekiHerkes = tumPersoneller.Where(p => p.BirimAdi == seciliAmirlik).ToList();
+        foreach (var p in birimdekiHerkes) { if (!secilenPersoneller.Any(x => x.Id == p.Id)) secilenPersoneller.Insert(0, p); }
+        NotificationService.Notify(NotificationSeverity.Info, "Toplu Ekleme", $"{birimdekiHerkes.Count} kişi eklendi.");
+    }
+
+    void ListedenCikar(PersonelSecimDto_aip6 p) => secilenPersoneller.Remove(p);
+
+    string GetInitials(string n) => string.IsNullOrEmpty(n) ? "?" : n.Substring(0, 1).ToUpper();
+    string ShortenUnit(string u) => (u?.Length > 25) ? u.Substring(0, 22) + "..." : u ?? "";
+
+    async Task Kaydet()
+    {
+        bool baslikGecerli = (baslikSecimModu == 1 && model.BaslikId > 0) || (baslikSecimModu == 2 && !string.IsNullOrWhiteSpace(model.YeniBaslikAdi));
+        if (!baslikGecerli || string.IsNullOrEmpty(model.Konu))
+        {
+            NotificationService.Notify(NotificationSeverity.Warning, "Uyarı", "Başlık ve konu giriniz.");
+            return;
+        }
+
+        isBusy = true;
+        model.OlusturanPersonelId = UserState.CurrentUser.Id;
+
+        // --- KRİTİK NOKTA ---
+        // Sadece ekranda gördüğümüz (silinenler hariç) listeyi gönderiyoruz.
+        // Backend artık kendi kafasına göre ekleme yapmayacak.
+        model.HedefPersonelIds = secilenPersoneller.Select(p => p.Id).ToList();
+
+        try
+        {
+            await BilgiNotuService.Kaydet(model);
+            NotificationService.Notify(NotificationSeverity.Success, "Başarılı", "Bilgi notu iletildi.");
+            NavManager.NavigateTo("/bilgi-notlari");
+        }
+        catch (Exception ex) { NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message); }
+        finally { isBusy = false; }
+    }
+}

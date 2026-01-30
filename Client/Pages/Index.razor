@@ -1,0 +1,405 @@
+﻿@page "/"
+@using KurumsalBilgiNotu.Shared.DTOs
+@using KurumsalBilgiNotu.Client.Services
+@inject BilgiNotuClientService BilgiNotuService
+@inject UserStateService UserState
+@inject NavigationManager NavManager
+@inject NotificationService NotificationService
+@implements IDisposable
+<style>
+    /* Header Gradient */
+    .dashboard-header {
+        background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
+        color: white;
+        padding: 2.5rem;
+        border-radius: 1rem;
+        margin-bottom: 2rem;
+        position: relative;
+        overflow: hidden;
+        box-shadow: 0 10px 15px -3px rgba(37, 99, 235, 0.2), 0 4px 6px -2px rgba(37, 99, 235, 0.1);
+    }
+
+    .header-icon-bg {
+        position: absolute;
+        right: 20px;
+        top: 50%;
+        transform: translateY(-50%);
+        opacity: 0.15;
+        font-size: 8rem !important;
+    }
+
+    .welcome-title {
+        font-size: 2rem;
+        font-weight: 800;
+        margin-bottom: 0.5rem;
+    }
+
+    .welcome-subtitle {
+        font-size: 1rem;
+        opacity: 0.9;
+        max-width: 600px;
+    }
+
+    /* İstatistik Kartları */
+    .stat-card-container {
+        transition: transform 0.2s, box-shadow 0.2s;
+        border: none;
+        border-radius: 12px;
+        height: 100%;
+        background-color: white;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+    }
+
+        .stat-card-container:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+        }
+
+    /* Hızlı İşlem Butonları */
+    .quick-action-btn {
+        width: 100%;
+        min-height: 80px;
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        padding: 0 20px;
+        background-color: white;
+        border-radius: 12px;
+        border: 1px solid #e5e7eb;
+        transition: all 0.3s;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+        cursor: pointer;
+        text-transform: uppercase;
+        font-weight: 700;
+        font-size: 0.9rem;
+        letter-spacing: 0.5px;
+    }
+
+        .quick-action-btn:hover {
+            transform: scale(1.02);
+            box-shadow: 0 10px 15px rgba(0,0,0,0.05);
+            border-color: #d1d5db;
+        }
+
+    .quick-action-icon {
+        font-size: 2rem;
+        margin-right: 15px;
+    }
+
+    /* Liste Elemanları */
+    .recent-item {
+        transition: background-color 0.2s;
+        border-bottom: 1px solid #f3f4f6;
+    }
+
+        .recent-item:last-child {
+            border-bottom: none;
+        }
+
+        .recent-item:hover {
+            background-color: #f9fafb;
+        }
+
+</style>
+
+@if (isLoading)
+{
+    <div class="d-flex justify-content-center align-items-center" style="height: 50vh">
+        <RadzenProgressBarCircular ShowValue="true" Mode="ProgressBarMode.Indeterminate" Size="ProgressBarCircularSize.Large" />
+    </div>
+}
+else
+{
+    <div class="dashboard-header animated fadeInDown">
+        <RadzenIcon Icon="analytics" Class="header-icon-bg" />
+        <div class="position-relative" style="z-index: 2;">
+            <div class="welcome-title">Hoş Geldiniz, @(UserState.CurrentUser?.AdSoyad ?? "Misafir")</div>
+            <div class="welcome-subtitle">Kurumsal Bilgi Notu Yönetim Sistemi'ne erişim sağladınız.</div>
+        </div>
+    </div>
+
+    <div class="row mb-4 g-3">
+        <div class="col-md-6 col-lg-3">
+            <RadzenCard Class="stat-card-container p-3" Style="border-left: 5px solid #10b981; background: #ecfdf5;">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <RadzenText TextStyle="TextStyle.DisplayH4" Class="m-0" Style="color: #047857; font-weight:800;">@totalBilgiNotu</RadzenText>
+                        <RadzenText TextStyle="TextStyle.Body2" Style="color: #059669; font-weight:600;">Toplam Bilgi Notu</RadzenText>
+                    </div>
+                    <RadzenIcon Icon="assignment" Style="font-size: 3rem; color: #10b981; opacity: 0.4;" />
+                </div>
+            </RadzenCard>
+        </div>
+
+        <div class="col-md-6 col-lg-3">
+            <RadzenCard Class="stat-card-container p-3" Style="border-left: 5px solid #6366f1; background: #eef2ff;">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <RadzenText TextStyle="TextStyle.DisplayH4" Class="m-0" Style="color: #4338ca; font-weight:800;">@aktifBilgiNotu</RadzenText>
+                        <RadzenText TextStyle="TextStyle.Body2" Style="color: #4f46e5; font-weight:600;">Aktif Notlar</RadzenText>
+                    </div>
+                    <RadzenIcon Icon="schedule" Style="font-size: 3rem; color: #6366f1; opacity: 0.4;" />
+                </div>
+            </RadzenCard>
+        </div>
+
+        <div class="col-md-6 col-lg-3">
+            <RadzenCard Class="stat-card-container p-3" Style="border-left: 5px solid #f97316; background: #fff7ed;">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <RadzenText TextStyle="TextStyle.DisplayH4" Class="m-0" Style="color: #c2410c; font-weight:800;">@totalPersonel</RadzenText>
+                        <RadzenText TextStyle="TextStyle.Body2" Style="color: #ea580c; font-weight:600;">Kayıtlı Personel</RadzenText>
+                    </div>
+                    <RadzenIcon Icon="people" Style="font-size: 3rem; color: #f97316; opacity: 0.4;" />
+                </div>
+            </RadzenCard>
+        </div>
+
+        <div class="col-md-6 col-lg-3">
+            <RadzenCard Class="stat-card-container p-3" Style="border-left: 5px solid #ec4899; background: #fce7f3;">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <RadzenText TextStyle="TextStyle.DisplayH4" Class="m-0" Style="color: #be185d; font-weight:800;">@tamamlananNotlar</RadzenText>
+                        <RadzenText TextStyle="TextStyle.Body2" Style="color: #db2777; font-weight:600;">Tamamlanan</RadzenText>
+                    </div>
+                    <RadzenIcon Icon="check_circle_outline" Style="font-size: 3rem; color: #ec4899; opacity: 0.4;" />
+                </div>
+            </RadzenCard>
+        </div>
+    </div>
+
+    <div class="row g-4">
+
+        <div class="col-lg-8">
+            <RadzenCard Style="height: 100%; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);">
+
+                <div class="row mb-5">
+                    <div class="col-12">
+                        <RadzenText TextStyle="TextStyle.H6" Class="mb-3 text-primary" Style="display:flex; align-items:center; gap:10px;">
+                            <RadzenIcon Icon="pie_chart" /> Durum Dağılımı
+                        </RadzenText>
+                        <div style="height: 300px;">
+                            <RadzenChart>
+                                <RadzenDonutSeries Data="@chartData" CategoryProperty="Status" ValueProperty="Count"
+                                                   Fills=@(new[] { "#a855f7", "#3106ac" })>
+                                    <ChildContent>
+                                        <RadzenSeriesDataLabels Visible="true" />
+                                    </ChildContent>
+                                    <TitleTemplate>
+                                        <div class="rz-donut-content">
+                                            <div class="text-muted">Oranlar</div>
+                                        </div>
+                                    </TitleTemplate>
+                                </RadzenDonutSeries>
+                                <RadzenLegend Position="LegendPosition.Right" />
+                            </RadzenChart>
+                        </div>
+                    </div>
+                </div>
+
+                <hr style="opacity: 0.1; margin: 2rem 0;" />
+
+                <div>
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <RadzenText TextStyle="TextStyle.H6" Class="m-0 text-primary" Style="display:flex; align-items:center; gap:10px;">
+                            <RadzenIcon Icon="history" /> Son Hareketler
+                        </RadzenText>
+                        <RadzenButton Text="TÜMÜNÜ GÖR" ButtonStyle="ButtonStyle.Light" Variant="Variant.Flat" Size="ButtonSize.ExtraSmall"
+                                      Click="@(() => NavManager.NavigateTo("/bilgi-notlari"))" />
+                    </div>
+
+                    @if (recentNotes != null && recentNotes.Any())
+                    {
+                        <RadzenDataList Data="@recentNotes" TItem="BilgiNotuListeDto_aip6" PageSize="2" WrapItems="true" AllowPaging="false">
+                            <Template Context="note">
+                                <div class="recent-item p-3 d-flex align-items-center justify-content-between">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <div style="background: @(note.Durum == "Acik" ? "#eff6ff" : "#f0fdf4"); padding: 10px; border-radius: 8px;">
+                                            <RadzenIcon Icon="@(note.Durum == "Acik" ? "description" : "task")"
+                                                        Style="@($"color: {(note.Durum == "Acik" ? "#3b82f6" : "#16a34a")}")" />
+                                        </div>
+                                        <div>
+                                            <div style="font-weight: 700; color: #1f2937; font-size: 0.95rem;">@note.BaslikAdi</div>
+                                            <div style="font-size: 0.8rem; color: #6b7280;">
+                                                @note.OlusturanPersonelAd <span class="mx-1">•</span> @note.Tarih.ToString("dd.MM.yyyy")
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <RadzenBadge BadgeStyle="@(note.Durum == "Acik" ? BadgeStyle.Info : BadgeStyle.Success)"
+                                                 Text="@(note.Durum == "Acik" ? "AÇIK" : "KAPALI")"
+                                                 class="shadow-sm" />
+                                </div>
+                            </Template>
+                        </RadzenDataList>
+                    }
+                    else
+                    {
+                        <div class="text-center p-4 text-muted">
+                            <RadzenIcon Icon="inbox" Style="font-size: 2rem; opacity: 0.3;" />
+                            <p>Henüz görüntülenecek kayıt yok.</p>
+                        </div>
+                    }
+                </div>
+            </RadzenCard>
+        </div>
+
+        <div class="col-lg-4">
+            <RadzenCard Style="height: 100%; border-radius: 12px; background-color: #f8fafc; border: none;">
+                <RadzenText TextStyle="TextStyle.H6" Class="mb-4 text-primary" Style="display:flex; align-items:center; gap:10px;">
+                    <RadzenIcon Icon="bolt" /> Hızlı İşlemler
+                </RadzenText>
+
+                <div class="d-flex flex-column gap-3">
+
+                    <div class="quick-action-btn" @onclick="@YeniBilgiNotuOlustur" style="color: #0284c7;">
+                        <RadzenIcon Icon="add_circle" Class="quick-action-icon" />
+                        <span>Yeni Not Oluştur</span>
+                    </div>
+
+                    <div class="quick-action-btn" @onclick="@(() => NavManager.NavigateTo("/bilgi-notlari"))" style="color: #7c3aed;">
+                        <RadzenIcon Icon="list_alt" Class="quick-action-icon" />
+                        <span>Notlarımı Listele</span>
+                    </div>
+
+                    <div class="quick-action-btn" @onclick="@ArsiveGit" style="color: #be185d;">
+                        <RadzenIcon Icon="inventory_2" Class="quick-action-icon" />
+                        <span>Arşiv</span>
+                    </div>
+
+                    <div class="quick-action-btn" @onclick="@YonetimPanelineGit" style="color: #d97706;">
+                        <RadzenIcon Icon="admin_panel_settings" Class="quick-action-icon" />
+                        <span>Yönetim Paneli</span>
+                    </div>
+
+                </div>
+
+                <div class="mt-4 p-3 rounded d-flex gap-3" style="background-color: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd;">
+                    <RadzenIcon Icon="info" Style="font-size: 1.5rem;" />
+                    <div>
+                        <strong>Bilgi:</strong>
+                        <p class="m-0 small" style="opacity: 0.9;">Sistem üzerinden oluşturduğunuz notlar ilgili personellere anında iletilmektedir.</p>
+                    </div>
+                </div>
+
+            </RadzenCard>
+        </div>
+    </div>
+}
+
+@code {
+    bool isLoading = true;
+    int totalBilgiNotu = 0;
+    int totalPersonel = 0;
+    int aktifBilgiNotu = 0;
+    int tamamlananNotlar = 0;
+
+    List<BilgiNotuListeDto_aip6> recentNotes = new();
+
+    class ChartItem
+    {
+        public string Status { get; set; } = string.Empty;
+        public int Count { get; set; }
+    }
+
+    List<ChartItem> chartData = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        // 1. ABONELİK: Kullanıcı değişirse 'VerileriYukleWrapper' çalışsın
+        UserState.OnChange += VerileriYukleWrapper;
+
+        // 2. İLK YÜKLEME: Sayfa ilk açıldığında çalışsın
+        await VerileriYukle();
+    }
+
+    // Bu metot sayesinde abone olunan Action'ı tetikleyebiliyoruz (async void pattern)
+    private async void VerileriYukleWrapper()
+    {
+        await VerileriYukle();
+        StateHasChanged(); // UI'ı yenile
+    }
+
+    // Asıl veri yükleme işini yapan metot (Tekrarlanabilir)
+    private async Task VerileriYukle()
+    {
+        isLoading = true;
+        StateHasChanged(); // Yükleniyor dönmesi için UI'ı tetikle
+
+        try
+        {
+            var userId = UserState.CurrentUser?.Id ?? 0;
+
+            var req = new PersonelFiltreRequest_aip6 { Skip = 0, Take = 100 };
+            var result = await BilgiNotuService.Listele(userId, req);
+
+            totalBilgiNotu = result.TotalCount;
+            recentNotes = result.Items.Take(5).ToList();
+
+            var allLoaded = result.Items;
+            aktifBilgiNotu = allLoaded.Count(x => x.Durum == "Acik");
+            tamamlananNotlar = allLoaded.Count(x => x.Durum != "Acik");
+
+            chartData = new List<ChartItem>
+            {
+                new ChartItem { Status = "Açık", Count = aktifBilgiNotu },
+                new ChartItem { Status = "Kapalı", Count = tamamlananNotlar }
+            };
+
+            var personeller = await BilgiNotuService.GetPersonelSecimListesi();
+            totalPersonel = personeller.Count;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("Dashboard hatası: " + ex.Message);
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged(); // İşlem bitince son durumu göster
+        }
+    }
+
+    // Dispose (Sayfadan çıkınca aboneliği iptal et)
+    public void Dispose()
+    {
+        UserState.OnChange -= VerileriYukleWrapper;
+    }
+
+    // --- DİĞER METOTLAR AYNI KALIYOR ---
+
+    void YonetimPanelineGit()
+    {
+        if (UserState.YetkisiVarMi("YONETIM_PANELI_GIRIS"))
+        {
+            NavManager.NavigateTo("/admin/personeller");
+        }
+        else
+        {
+            NotificationService.Notify(NotificationSeverity.Error, "Bu alana giriş yetkiniz bulunmamaktadır.");
+        }
+    }
+
+    void YeniBilgiNotuOlustur()
+    {
+        if (UserState.YetkisiVarMi("NOT_OLUSTUR"))
+        {
+            NavManager.NavigateTo("/bilgi-notu/yeni");
+        }
+        else
+        {
+            NotificationService.Notify(NotificationSeverity.Error, "Bu alana giriş yetkiniz bulunmamaktadır.");
+        }
+    }
+
+    void ArsiveGit()
+    {
+        if (UserState.YetkisiVarMi("ARSIV_GIRIS"))
+        {
+            NavManager.NavigateTo("/arsiv");
+        }
+        else
+        {
+            NotificationService.Notify(NotificationSeverity.Error, "Bu alana giriş yetkiniz bulunmamaktadır.");
+        }
+    }
+}

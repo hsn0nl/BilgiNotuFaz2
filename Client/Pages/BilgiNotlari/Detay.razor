@@ -1,0 +1,816 @@
+﻿@page "/bilgi-notu/detay/{Id:int}"
+@using KurumsalBilgiNotu.Shared.DTOs
+@using KurumsalBilgiNotu.Client.Services
+@inject BilgiNotuClientService BilgiNotuService
+@inject UserStateService UserState
+@inject NotificationService NotificationService
+@inject NavigationManager NavManager
+@inject IJSRuntime JSRuntime
+@inject HttpClient Http
+@inject DialogService DialogService
+
+<style>
+    /* RESPONSIVE AYARLAR */
+    @@media (min-width: 769px) {
+        .mobile-list {
+            display: none !important;
+        }
+
+        .desktop-grid {
+            display: block !important;
+        }
+
+        .dialog-desktop-grid {
+            display: block !important;
+        }
+
+        .dialog-mobile-list {
+            display: none !important;
+        }
+    }
+
+    @@media (max-width: 768px) {
+        .mobile-list {
+            display: block !important;
+        }
+
+        .desktop-grid {
+            display: none !important;
+        }
+
+        .dialog-desktop-grid {
+            display: none !important;
+        }
+
+        .dialog-mobile-list {
+            display: block !important;
+        }
+
+        .page-header {
+            flex-direction: column;
+            align-items: stretch !important;
+            gap: 10px;
+        }
+
+            .page-header .rz-button {
+                width: 100%;
+                margin-bottom: 5px;
+            }
+
+        .personel-card-mini {
+            width: 100%;
+            margin-bottom: 5px;
+        }
+    }
+
+    .personel-card-mini {
+        display: flex;
+        align-items: center;
+        background: white;
+        border: 1px solid #cbd5e1;
+        border-radius: 30px;
+        padding: 4px 12px 4px 4px;
+        transition: all 0.3s;
+        cursor: default;
+    }
+
+    .personel-avatar-mini {
+        width: 30px;
+        height: 30px;
+        background: #64748b;
+        color: white;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        margin-right: 8px;
+        font-weight: bold;
+    }
+
+    .personel-info-mini {
+        display: flex;
+        flex-direction: column;
+        line-height: 1.1;
+    }
+</style>
+
+@if (UserState.CurrentUser != null)
+{
+    @if (detay == null)
+    {
+        <div class="p-4 text-center">
+            <RadzenProgressBarCircular ShowValue="true" Mode="ProgressBarMode.Indeterminate" />
+            <p>Veriler yükleniyor...</p>
+        </div>
+    }
+    else
+    {
+        <div class="mb-4">
+            <RadzenAccordion>
+                <Items>
+                    <RadzenAccordionItem Text="Kişisel Çalışma Notlarım & İş Takibi" Icon="fact_check" 
+                                         Style="border: 1px solid #fcd34d; background-color: #fffbeb;">
+                        
+                        <HeaderTemplate>
+                            <div class="d-flex align-items-center gap-2">
+                                <RadzenIcon Icon="fact_check" Style="color: #d97706;" />
+                                <span style="color: #92400e; font-weight: bold;">Kişisel Çalışma Notlarım (Sadece Siz Görürsünüz)</span>
+                                <RadzenBadge BadgeStyle="BadgeStyle.Warning" IsPill="true" Text="@kisiselNotListesi.Count.ToString()" Class="ms-2" Visible="@(kisiselNotListesi.Any())" />
+                            </div>
+                        </HeaderTemplate>
+
+                        <ContentTemplate>
+                            <div class="row">
+                                <div class="col-md-5 border-end">
+                                    <RadzenText TextStyle="TextStyle.Subtitle2" Class="mb-2 text-muted">Yeni Aksiyon / Not Ekle</RadzenText>
+                                    
+                                    <RadzenTextArea @bind-Value="yeniKisiselNot" Rows="3" 
+                                                    Placeholder="Örn: Ahmet Bey arandı, geri dönüş bekleniyor..." 
+                                                    Style="width: 100%; border: 1px solid #f59e0b; background-color: #fff;" />
+                                    
+                                    <div class="text-end mt-2">
+                                        <RadzenButton Text="Notu Kaydet" Icon="add_circle" ButtonStyle="ButtonStyle.Warning" 
+                                                      Size="ButtonSize.Small" Click="@KisiselNotEkle" IsBusy="@isNotSaving" />
+                                    </div>
+                                </div>
+
+                                <div class="col-md-7">
+                                    <RadzenText TextStyle="TextStyle.Subtitle2" Class="mb-2 text-muted">
+                                        <RadzenIcon Icon="history" /> Geçmiş Notlarım
+                                    </RadzenText>
+                                    
+                                    <div style="max-height: 250px; overflow-y: auto; padding-right: 5px;">
+                                        @if (kisiselNotListesi.Any())
+                                        {
+                                            @foreach (var not in kisiselNotListesi)
+                                            {
+                                                <div class="mb-2 p-2 rounded position-relative shadow-sm" 
+                                                     style="background-color: #fff; border-left: 4px solid #d97706; border-top: 1px solid #eee; border-right: 1px solid #eee; border-bottom: 1px solid #eee;">
+                                                    
+                                                    <div class="d-flex justify-content-between align-items-start">
+                                                        <span style="font-size: 0.75rem; color: #92400e; font-weight: bold;">
+                                                            @not.Tarih.ToString("dd.MM.yyyy HH:mm")
+                                                        </span>
+                                                        <RadzenIcon Icon="delete" Style="font-size: 1rem; color: #ef4444; cursor: pointer; opacity: 0.6;" 
+                                                                    @onclick="@(() => KisiselNotSil(not))" 
+                                                                    onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.6" 
+                                                                    Title="Notu Sil" />
+                                                    </div>
+                                                    
+                                                    <div style="font-size: 0.9rem; color: #451a03; white-space: pre-wrap; margin-top: 4px;">@not.Icerik</div>
+                                                </div>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <div class="text-center text-muted small p-4 border rounded bg-light">
+                                                Henüz eklenmiş bir notunuz yok.
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </ContentTemplate>
+                    </RadzenAccordionItem>
+                </Items>
+            </RadzenAccordion>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mb-3 page-header">
+            <div>
+                <RadzenText TextStyle="TextStyle.H3" TagName="TagName.H1" Class="m-0" Style="font-weight: 800; color: #333;">@detay.Baslik</RadzenText>
+            </div>
+            <div class="d-flex gap-2 page-header">
+                @if (!saltOkunurMod && UserState.YetkisiVarMi("NOT_KAPAT"))
+                {
+                    <RadzenButton Text="@(detay.Durum == "Acik" ? "KAPAT" : "TEKRAR AÇ")"
+                                  Icon="@(detay.Durum == "Acik" ? "check_circle" : "restore")"
+                                  ButtonStyle="@(detay.Durum == "Acik" ? ButtonStyle.Success : ButtonStyle.Warning)"
+                                  Click="@DurumDegistir" />
+                }
+
+              @*   <RadzenButton Text="RAPOR" 
+                    ButtonStyle="ButtonStyle.Danger" 
+                    Click="@(() => NavManager.NavigateTo("/bilgi-notu/rapor"))">
+                </RadzenButton> *@
+
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <RadzenBadge BadgeStyle="@(detay.Durum == "Acik" ? BadgeStyle.Info : BadgeStyle.Success)"
+                         Text="@(detay.Durum == "Acik" ? "AÇIK" : "TAMAMLANDI")" Class="me-1" />
+            <span class="text-muted small">Oluşturan: @detay.OlusturanAd - @detay.Tarih.ToString("dd.MM.yyyy HH:mm")</span>
+        </div>
+
+        <RadzenCard Class="mb-4" Style="border: 1px solid #e0e0e0; box-shadow: none;">
+            <RadzenText TextStyle="TextStyle.Subtitle2" Class="mb-1 text-muted">Konu:</RadzenText>
+            <RadzenText TextStyle="TextStyle.Body1" Style="white-space: pre-wrap;">@detay.Konu</RadzenText>
+        </RadzenCard>
+
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <RadzenText TextStyle="TextStyle.H4" Class="m-0" Style="font-weight: 800; color: #333;">Gelişmeler</RadzenText>
+
+            @if (personelYonetimYetkisi)
+            {
+                <RadzenButton Text="Seçilenlerden Taslak Oluştur" Icon="note_add" ButtonStyle="ButtonStyle.Secondary"
+                              Click="@SecilenlerdenTaslakOlustur" Size="ButtonSize.Small" />
+            }
+        </div>
+
+        <div class="desktop-grid">
+            <RadzenDataGrid Data="@detay.Gelismeler" TItem="GelismeDto_aip6" Class="mb-4 shadow-sm" Style="border: 1px solid #dee2e6; border-radius: 4px;">
+                <Columns>
+                    <RadzenDataGridColumn TItem="GelismeDto_aip6" Width="50px" TextAlign="TextAlign.Center" Sortable="false">
+                        <HeaderTemplate><RadzenCheckBox TValue="bool?" @bind-Value="tumunuSec" Change="@(args => TumunuSecDegisti(args))" /></HeaderTemplate>
+                        <Template Context="data"><RadzenCheckBox @bind-Value="data.SeciliMi" TValue="bool" /></Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="GelismeDto_aip6" Property="Tarih" Title="Tarih" Width="150px" FormatString="{0:dd.MM.yyyy HH:mm}" />
+                    <RadzenDataGridColumn TItem="GelismeDto_aip6" Property="EkleyenAd" Title="Ekleyen" Width="160px" />
+                    <RadzenDataGridColumn TItem="GelismeDto_aip6" Property="Aciklama" Title="Açıklama">
+                        <Template Context="data">
+                            <div>@data.Aciklama</div>
+                            @if (!string.IsNullOrEmpty(data.SonDuzenleyenAd))
+                            {
+                                <div class="text-muted small mt-1"><em><RadzenIcon Icon="edit" Style="font-size: 0.8rem;" /> Düzenleyen: @data.SonDuzenleyenAd</em></div>
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="GelismeDto_aip6" Title="Dosya" Width="70px" TextAlign="TextAlign.Center">
+                        <Template Context="data">
+                            @if (!string.IsNullOrEmpty(data.DosyaYolu))
+                            {
+                                <a href="@data.DosyaYolu" target="_blank"><RadzenIcon Icon="description" /></a>
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="GelismeDto_aip6" Title="İşlem" Width="110px" TextAlign="TextAlign.Center">
+                        <Template Context="data">
+                            <div class="d-flex justify-content-center gap-2">
+                                @if (!string.IsNullOrEmpty(data.SonDuzenleyenAd))
+                                {
+                                    <RadzenButton Icon="history" ButtonStyle="ButtonStyle.Info" Size="ButtonSize.Small" Click="@(() => GecmisiGoster(data))" />
+                                }
+                                @if (!saltOkunurMod && detay.Durum == "Acik")
+                                {
+                                    <RadzenButton Icon="edit" ButtonStyle="ButtonStyle.Warning" Size="ButtonSize.Small" Click="@(() => GelismeDuzenleAc(data))" />
+                                }
+                            </div>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="GelismeDto_aip6" Title="Okundu" Width="60px" TextAlign="TextAlign.Center" Sortable="false">
+                        <Template Context="data">
+                            <div style="cursor:pointer;" @onclick="@(() => OkunduBilgisiGoster(data.Id))" title="Kimler okudu?">
+                                @if (data.OkunduDurumu == 2)
+                                {
+                                    <RadzenIcon Icon="done_all" Style="color: #34b7f1; font-size: 1.2rem;" />
+                                }
+                                else
+                                {
+                                    <RadzenIcon Icon="done_all" Style="color: #999; font-size: 1.2rem;" />
+                                }
+                            </div>
+                        </Template>
+                    </RadzenDataGridColumn>
+                </Columns>
+            </RadzenDataGrid>
+        </div>
+
+        <div class="mobile-list">
+            @if (detay.Gelismeler.Any())
+            {
+                <div class="d-flex justify-content-end mb-2">
+                    <RadzenButton Text="@(tumunuSec == true ? "Seçimi Kaldır" : "Tümünü Seç")" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall" Click="@(() => TumunuSecDegisti(!(tumunuSec ?? false)))" />
+                </div>
+            }
+            @foreach (var item in detay.Gelismeler)
+            {
+                <RadzenCard Class="mb-3 shadow-sm" Style="@(item.SeciliMi ? "border: 2px solid #0d6efd;" : "")">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <RadzenCheckBox @bind-Value="item.SeciliMi" TValue="bool" />
+                            <div>
+                                <span class="fw-bold d-block">@item.EkleyenAd</span>
+                                <span class="text-muted small">@item.Tarih.ToString("dd.MM HH:mm")</span>
+                            </div>
+                        </div>
+                        <div class="d-flex gap-1">
+                            @if (!string.IsNullOrEmpty(item.SonDuzenleyenAd))
+                            {
+                                <RadzenButton Icon="history" ButtonStyle="ButtonStyle.Info" Size="ButtonSize.Small" Click="@(() => GecmisiGoster(item))" />
+                            }
+                            @if (!saltOkunurMod && detay.Durum == "Acik")
+                            {
+                                <RadzenButton Icon="edit" ButtonStyle="ButtonStyle.Warning" Size="ButtonSize.Small" Click="@(() => GelismeDuzenleAc(item))" />
+                            }
+                        </div>
+                    </div>
+                    <div class="p-2 bg-light rounded mb-2 text-break">@item.Aciklama</div>
+                    @if (!string.IsNullOrEmpty(item.DosyaYolu))
+                    {
+                        <div class="text-end"><a href="@item.DosyaYolu" target="_blank" class="btn btn-sm btn-outline-primary"><RadzenIcon Icon="description" /> Dosya</a></div>
+                    }
+                </RadzenCard>
+            }
+        </div>
+
+        @if (!saltOkunurMod && detay.Durum == "Acik")
+        {
+            <div class="mt-4">
+                <RadzenText TextStyle="TextStyle.H4" Class="mb-2" Style="font-weight: 800; color: #333;">Gelişme Ekle</RadzenText>
+                <RadzenCard Style="border: 1px solid #e0e0e0; background-color: #fcfcfc;">
+                    <RadzenTextArea @bind-Value="yeniGelismeMetni" Rows="4" Placeholder="Gelişme giriniz..." Style="width: 100%; border-radius: 4px;" Class="mb-3" />
+                    <div class="d-flex flex-column flex-md-row justify-content-between align-items-center gap-3">
+                        <div class="d-flex align-items-center gap-2 w-100">
+                            <span class="text-muted small">Dosya:</span>
+                            <InputFile OnChange="@DosyaSecildi" class="form-control form-control-sm" />
+                        </div>
+                        <RadzenButton Text="EKLE" Icon="send" ButtonStyle="ButtonStyle.Success" Click="@Ekle" Class="w-100 w-md-auto" />
+                    </div>
+                </RadzenCard>
+            </div>
+        }
+        else
+        {
+            <div class="mt-5 mb-5 text-center">
+                <RadzenCard Class="p-4" Style="background-color: #f8fcf9; border: 2px dashed #28a745; opacity: 0.9;">
+                    <RadzenIcon Icon="task_alt" Style="font-size: 3rem; color: #28a745;" />
+                    <RadzenText TextStyle="TextStyle.H5" Class="mt-2 text-success">@(saltOkunurMod ? "Arşiv Kaydı" : "Süreç Tamamlandı")</RadzenText>
+                </RadzenCard>
+            </div>
+        }
+
+        @if (!saltOkunurMod && detay.Durum == "Acik" && personelYonetimYetkisi)
+        {
+            <RadzenText TextStyle="TextStyle.H4" Class="mt-5 mb-2" Style="font-weight: 800; color: #333;">Personel Yönetimi</RadzenText>
+            <RadzenCard Class="mb-4" Style="background-color: #f8fafc; border: 1px solid #e2e8f0;">
+                <div class="row g-3">
+                    <div class="col-12 col-lg-5 border-lg-end">
+                        <RadzenText TextStyle="TextStyle.H6" Class="text-primary mb-3"><RadzenIcon Icon="person_add" /> Yeni Personel Dahil Et</RadzenText>
+                        <RadzenDropDown Data="@amirliklerListesi" @bind-Value="seciliAmirlik" Change="@OnAmirlikChange" Placeholder="Birim Filtrele" AllowClear="true" Style="width: 100%" Class="mb-2" />
+                        <div class="d-flex gap-2">
+                            <RadzenDropDown Data="@filtrelenmisPersonelListesi" TextProperty="AdSoyad" ValueProperty="Id" @bind-Value="seciliYeniPersoneller" Placeholder="Kişi seçiniz..." Style="width: 100%" Multiple="true" Chips="true" />
+                            <RadzenButton Icon="add" ButtonStyle="ButtonStyle.Success" Click="@YeniPersonelEkle" Disabled="@(seciliYeniPersoneller == null || !seciliYeniPersoneller.Any())" />
+                        </div>
+                        <div class="mt-2 p-2 rounded bg-success-subtle text-success small"><RadzenIcon Icon="info" /> Seçtiğiniz personelin <strong>Amir, Müdür ve Başkan'ı</strong> da eklenir.</div>
+                    </div>
+                    <div class="col-12 col-lg-7">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <span class="text-muted fw-bold">Atananlar (@mevcutAtananlar.Count)</span>
+                            <RadzenButton Icon="refresh" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall" Click="@MevcutPersonelleriYukle" />
+                        </div>
+                        <div class="d-flex flex-wrap gap-2" style="max-height: 200px; overflow-y: auto;">
+                            @foreach (var p in mevcutAtananlar)
+                            {
+                                <div class="personel-card-mini" style="@(yeniEklenenIds.Contains(p.Id) ? "border-color: #22c55e; background-color: #f0fdf4;" : "")">
+                                    <div class="personel-avatar-mini">@GetInitials(p.AdSoyad)</div>
+
+                                    <div class="personel-info-mini">
+                                        <span class="fw-bold" style="font-size: 0.8rem;">@p.AdSoyad</span>
+                                        <span class="text-muted" style="font-size: 0.7rem;">@ShortenUnit(p.BirimAdi)</span>
+                                    </div>
+
+                                    <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.ExtraSmall"
+                                                  Class="ms-2 shadow-sm rounded-circle"
+                                                  Style="width: 20px; height: 20px; min-width: 20px; padding: 0; line-height: 20px; display: flex; align-items: center; justify-content: center;"
+                                                  Click="@(() => PersonelCikar(p))"
+                                                  Tooltip="Listeden Çıkar" />
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </RadzenCard>
+        }
+
+        @if (personelYonetimYetkisi)
+        {
+            <hr class="my-5" />
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <RadzenText TextStyle="TextStyle.H4" Class="m-0" Style="font-weight: 800; color: #4338ca;">
+                    <RadzenIcon Icon="inventory" /> Rapor Taslaklarım
+                </RadzenText>
+                <RadzenButton Icon="refresh" ButtonStyle="ButtonStyle.Light" Click="@TaslaklariYukle" Size="ButtonSize.Small" />
+            </div>
+
+            <div class="row">
+                @if (taslaklarim == null || !taslaklarim.Any())
+                {
+                    <div class="col-12 text-muted small p-3">Henüz kayıtlı bir taslağınız yok. Gelişmeleri seçip "Taslak Oluştur" diyebilirsiniz.</div>
+                }
+                else
+                {
+                    @foreach (var taslak in taslaklarim)
+                    {
+                        <div class="col-md-6 col-lg-4 mb-3">
+                            <RadzenCard Style="border-top: 4px solid #4338ca; position: relative;">
+                                <RadzenText TextStyle="TextStyle.Subtitle1" Class="fw-bold mb-1">@taslak.Baslik</RadzenText>
+                                <RadzenText TextStyle="TextStyle.Caption" Class="text-muted mb-3">
+                                    Son Güncelleme: @taslak.GuncellenmeTarihi.ToString("dd.MM.yyyy HH:mm")
+                                </RadzenText>
+
+                                <div class="d-flex justify-content-end gap-2 mt-3">
+                                    <RadzenButton Icon="print" ButtonStyle="ButtonStyle.Info" Size="ButtonSize.Small"
+                                                  Click="@(() => TaslakYazdir(taslak))" Tooltip="Görüntüle/Yazdır" />
+
+                                    <RadzenButton Icon="edit" ButtonStyle="ButtonStyle.Warning" Size="ButtonSize.Small"
+                                                  Click="@(() => TaslakDuzenle(taslak))" Tooltip="Düzenle" />
+
+                                    <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small"
+                                                  Click="@(() => TaslakSil(taslak))" Tooltip="Sil" />
+                                </div>
+                            </RadzenCard>
+                        </div>
+                    }
+                }
+            </div>
+        }
+    }
+}
+else
+{
+    <div class="p-4 text-center"><RadzenProgressBarCircular ShowValue="true" Mode="ProgressBarMode.Indeterminate" /></div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+    BilgiNotuDetayDto_aip6? detay;
+    string yeniGelismeMetni = "";
+    string? secilenDosyaAdi; string? secilenDosyaBase64;
+    bool? tumunuSec; bool saltOkunurMod = false; bool personelYonetimYetkisi = false;
+    List<PersonelSecimDto_aip6> tumPersoneller = new();
+    List<PersonelSecimDto_aip6> filtrelenmisPersonelListesi = new();
+    List<string> amirliklerListesi = new();
+    string? seciliAmirlik;
+    IEnumerable<int> seciliYeniPersoneller;
+    List<PersonelSecimDto_aip6> mevcutAtananlar = new();
+    List<int> yeniEklenenIds = new();
+    string? yeniKisiselNot;
+    List<YoneticiNotuDto> kisiselNotListesi = new();
+    bool isNotSaving = false;
+    // YENİ: Taslak Listesi
+    List<RaporTaslakDto_aip6> taslaklarim = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (UserState.CurrentUser == null) { NavManager.NavigateTo("/"); return; }
+        var uri = NavManager.ToAbsoluteUri(NavManager.Uri);
+        if (uri.Query != null && uri.Query.Contains("mod=arsiv")) saltOkunurMod = true;
+        try { personelYonetimYetkisi = await BilgiNotuService.PersonelYonetimYetkisiVarMi(Id, UserState.CurrentUser.Id); } catch { personelYonetimYetkisi = false; }
+        if (personelYonetimYetkisi)
+        {
+            await PersonelVerileriniHazirla();
+            await TaslaklariYukle(); // YENİ: Taslakları yükle
+        }
+        // 1. ÖNCE OKUNDU BİLGİSİNİ GÖNDER (Kişi gördü sayılır)
+        if (!saltOkunurMod) // Sadece aktif modda
+        {
+            await BilgiNotuService.OkunduIsaretle(Id, UserState.CurrentUser.Id);
+        }
+        await VerileriYukle();
+        await PersonelVerileriniHazirla();
+        await KisiselNotlariYukle();
+    }
+
+    async Task VerileriYukle() { try { detay = await BilgiNotuService.GetDetay(Id); } catch (Exception ex) { NotificationService.Notify(NotificationSeverity.Error, "Hata", "Veri yüklenemedi."); } }
+
+    void TumunuSecDegisti(object value) { bool? deger = value as bool?; tumunuSec = deger; if (detay?.Gelismeler == null) return; foreach (var g in detay.Gelismeler) g.SeciliMi = deger ?? false; }
+
+    async Task DosyaSecildi(InputFileChangeEventArgs e) { var dosya = e.File; if (dosya != null) { var buffer = new byte[dosya.Size]; await dosya.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024).ReadAsync(buffer); secilenDosyaBase64 = Convert.ToBase64String(buffer); secilenDosyaAdi = dosya.Name; } }
+
+    async Task Ekle()
+    {
+        if (string.IsNullOrWhiteSpace(yeniGelismeMetni)) return;
+        var request = new GelismeEkleRequest_aip6 { BilgiNotuId = Id, EkleyenPersonelId = UserState.CurrentUser!.Id, Aciklama = yeniGelismeMetni, DosyaAdi = secilenDosyaAdi, DosyaVerisiBase64 = secilenDosyaBase64 };
+        try { await BilgiNotuService.GelismeEkle(request); NotificationService.Notify(NotificationSeverity.Success, "Başarılı", "Gelişme eklendi."); yeniGelismeMetni = ""; secilenDosyaBase64 = null; await VerileriYukle(); }
+        catch (Exception ex) { NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message); }
+    }
+
+    async Task DurumDegistir()
+    {
+        string mesaj = detay.Durum == "Acik" ? "Kapatmak istiyor musunuz?" : "Tekrar açmak istiyor musunuz?";
+        var onay = await DialogService.Confirm(mesaj, "Durum", new ConfirmOptions { OkButtonText = "Evet", CancelButtonText = "İptal" });
+        if (onay == true) { await BilgiNotuService.DurumDegistir(detay.Id); await VerileriYukle(); }
+    }
+
+    // YENİ: Seçilen gelişmelerden taslak oluşturma
+    async Task SecilenlerdenTaslakOlustur()
+    {
+        var seciliOlanlar = detay.Gelismeler.Where(x => x.SeciliMi).OrderBy(x => x.Tarih).ToList();
+        if (!seciliOlanlar.Any())
+        {
+            NotificationService.Notify(NotificationSeverity.Warning, "Uyarı", "Lütfen taslağa eklemek için en az bir gelişme seçiniz.");
+            return;
+        }
+
+        // 1. ADIM: Şablon Seçtir
+        var secilenSablon = await DialogService.OpenAsync<SablonSecimDialog>("Şablon Seçiniz", null, new DialogOptions() { Width = "500px" });
+
+        if (secilenSablon == null) return; // İptal etti
+
+        RaporSablonDto_aip6 sablon = (RaporSablonDto_aip6)secilenSablon;
+
+        // 2. ADIM: Şablonu Verilerle Birleştir (Client tarafında yapıyoruz string replace ile)
+        var sbGelismeler = new System.Text.StringBuilder();
+        foreach (var g in seciliOlanlar)
+        {
+            sbGelismeler.Append($"<li><strong>{g.Tarih:dd.MM.yyyy HH:mm} ({g.EkleyenAd}):</strong> {g.Aciklama}</li>");
+        }
+
+        string olusanHtml = sablon.IcerikHtml
+            .Replace("{{BASLIK}}", detay.Baslik)
+            .Replace("{{KONU}}", detay.Konu)
+            .Replace("{{TARIH}}", detay.Tarih.ToString("dd.MM.yyyy"))
+            .Replace("{{BIRIM}}", detay.BirimAdi ?? "")
+            .Replace("{{OLUSTURAN}}", detay.OlusturanAd)
+            .Replace("{{GELISMELER}}", sbGelismeler.ToString());
+
+        // 3. ADIM: Oluşan HTML ile Editörü Aç (Eski metodumuzla aynı)
+        var yeniTaslak = new TaslakOlusturRequest_aip6
+        {
+            BilgiNotuId = Id,
+            OlusturanPersonelId = UserState.CurrentUser.Id,
+            Baslik = $"{sablon.Ad} - {DateTime.Now:dd.MM HH:mm}",
+            IcerikHtml = olusanHtml
+        };
+
+        await TaslakEditorAc(yeniTaslak, "Yeni Taslak Oluştur");
+    }
+    //---------------------------------------------------------------------------
+    // async Task SecilenlerdenTaslakOlustur()
+    // {
+    //     var seciliOlanlar = detay.Gelismeler.Where(x => x.SeciliMi).OrderBy(x => x.Tarih).ToList();
+    //     if (!seciliOlanlar.Any())
+    //     {
+    //         NotificationService.Notify(NotificationSeverity.Warning, "Uyarı", "Lütfen taslağa eklemek için en az bir gelişme seçiniz.");
+    //         return;
+    //     }
+
+    //     var sb = new System.Text.StringBuilder();
+    //     sb.Append($"<h3 style='text-align:center;'>{detay.Baslik}</h3>");
+    //     sb.Append($"<p><b>Konu:</b> {detay.Konu}</p><hr/>");
+    //     sb.Append("<h4>Gelişmeler:</h4><ul>");
+    //     foreach (var g in seciliOlanlar)
+    //     {
+    //         sb.Append($"<li><b>{g.Tarih:dd.MM.yyyy HH:mm} ({g.EkleyenAd}):</b> {g.Aciklama}</li>");
+    //     }
+    //     sb.Append("</ul><br/><p>Arz ederim.</p>");
+
+    //     var yeniTaslak = new TaslakOlusturRequest_aip6
+    //     {
+    //         BilgiNotuId = Id,
+    //         OlusturanPersonelId = UserState.CurrentUser.Id,
+    //         Baslik = $"Taslak - {DateTime.Now:dd.MM HH:mm}",
+    //         IcerikHtml = sb.ToString()
+    //     };
+
+    //     await TaslakEditorAc(yeniTaslak, "Yeni Taslak Oluştur");
+    // }
+    //---------------------------------------------------------------------------
+
+    // YENİ: Taslakları Yükleme
+    async Task TaslaklariYukle()
+    {
+        try
+        {
+            taslaklarim = await BilgiNotuService.GetTaslaklar(Id, UserState.CurrentUser.Id);
+        }
+        catch { }
+    }
+
+    // YENİ: Editör Dialogunu Açma
+    async Task TaslakEditorAc(TaslakOlusturRequest_aip6 model, string title)
+    {
+        var result = await DialogService.OpenAsync<RaporTaslakEditorDialog>(title,
+               new Dictionary<string, object>() { { "Model", model } },
+               new DialogOptions() { Width = "900px", Height = "95vh", Resizable = true, Draggable = true });
+
+        if (result == true)
+        {
+            await TaslaklariYukle();
+        }
+    }
+
+    // YENİ: İşlemler
+    async Task TaslakDuzenle(RaporTaslakDto_aip6 taslak)
+    {
+        var editModel = new TaslakOlusturRequest_aip6
+        {
+            Id = taslak.Id,
+            BilgiNotuId = Id,
+            OlusturanPersonelId = UserState.CurrentUser.Id,
+            Baslik = taslak.Baslik,
+            IcerikHtml = taslak.IcerikHtml
+        };
+        await TaslakEditorAc(editModel, "Taslak Düzenle");
+    }
+
+    async Task TaslakSil(RaporTaslakDto_aip6 taslak)
+    {
+        var onay = await DialogService.Confirm("Bu taslağı silmek istediğinize emin misiniz?", "Sil");
+        if (onay == true)
+        {
+            await BilgiNotuService.TaslakSil(taslak.Id);
+            NotificationService.Notify(NotificationSeverity.Success, "Silindi", "Taslak silindi.");
+            await TaslaklariYukle();
+        }
+    }
+
+    async Task TaslakYazdir(RaporTaslakDto_aip6 taslak)
+    {
+        await JSRuntime.InvokeVoidAsync("open", $"bilgi-notu/taslak-goruntule/{taslak.Id}", "_blank");
+    }
+
+    async Task GelismeDuzenleAc(GelismeDto_aip6 gelisme)
+    {
+        var sonuc = await DialogService.OpenAsync<GelismeDuzenleDialog>("Gelişme Düzenle", new Dictionary<string, object>() { { "Aciklama", gelisme.Aciklama } }, new DialogOptions() { Width = "95%", Height = "300px" });
+        if (sonuc != null)
+        {
+            try { string yeniAciklama = sonuc.ToString(); await BilgiNotuService.GelismeGuncelle(gelisme.Id, yeniAciklama, UserState.CurrentUser!.Id); gelisme.Aciklama = yeniAciklama; gelisme.SonDuzenleyenAd = UserState.CurrentUser.AdSoyad; gelisme.SonDuzenlemeTarihi = DateTime.Now; NotificationService.Notify(NotificationSeverity.Success, "Başarılı", "Güncellendi."); }
+            catch (Exception ex) { NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message); }
+        }
+    }
+    
+    async Task PersonelCikar(PersonelSecimDto_aip6 personel)
+    {
+        // Onay isteyelim
+        var onay = await DialogService.Confirm(
+            $"{personel.AdSoyad} adlı personeli bu bilgi notundan çıkarmak istediğinize emin misiniz?\n\n(Bu işlem geri alınamaz ve personelin okundu bilgileri silinir.)",
+            "Personel Çıkar",
+            new ConfirmOptions { OkButtonText = "Çıkar", CancelButtonText = "İptal" });
+
+        if (onay == true)
+        {
+            try
+            {
+                await BilgiNotuService.PersonelCikar(Id, personel.Id);
+                NotificationService.Notify(NotificationSeverity.Success, "Başarılı", "Personel listeden çıkarıldı.");
+
+                // Listeyi yenile ki sildiğimiz kişi ekrandan gitsin
+                await MevcutPersonelleriYukle();
+            }
+            catch (Exception ex)
+            {
+                NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message);
+            }
+        }
+    }
+
+    async Task GecmisiGoster(GelismeDto_aip6 gelisme)
+    {
+        var gecmisListesi = await BilgiNotuService.GetGelismeGecmisi(gelisme.Id);
+        await DialogService.OpenAsync("Düzenleme Geçmişi", ds =>
+            @<div style="padding: 5px;">
+        @if (gecmisListesi.Count == 0)
+        {
+                <RadzenText TextStyle="TextStyle.Body1" Class="text-muted text-center p-3">Bu gelişme için düzenleme geçmişi bulunamadı.</RadzenText>
+        }
+        else
+        {
+                <div class="dialog-desktop-grid">
+                    <RadzenDataGrid Data="@gecmisListesi" TItem="GelismeGecmisiDto_aip6" AllowPaging="true" PageSize="5" Density="Density.Compact">
+                        <Columns>
+                            <RadzenDataGridColumn TItem="GelismeGecmisiDto_aip6" Property="DegisiklikTarihi" Title="Tarih" Width="140px">
+                                <Template Context="data">
+                                    @(data.DegisiklikTarihi?.ToString("dd.MM.yyyy HH:mm") ?? "-")
+                                </Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn TItem="GelismeGecmisiDto_aip6" Property="DegistirenAdSoyad" Title="Değiştiren" Width="160px" />
+                            <RadzenDataGridColumn TItem="GelismeGecmisiDto_aip6" Property="EskiAciklama" Title="Eski Metin">
+                                <Template Context="data">
+                                    <div style="white-space: pre-wrap; color: #555; font-style: italic; font-size: 0.9rem;">
+                                        "@data.EskiAciklama"
+                                    </div>
+                                </Template>
+                            </RadzenDataGridColumn>
+                        </Columns>
+                    </RadzenDataGrid>
+                </div>
+                <div class="dialog-mobile-list">
+                    <div style="max-height: 60vh; overflow-y: auto;">
+                        @foreach (var item in gecmisListesi)
+                        {
+                            <div class="mb-2 p-3 border rounded shadow-sm" style="background-color: #fff; border-left: 4px solid #6c757d !important;">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="fw-bold text-dark" style="font-size: 0.9rem;">@item.DegistirenAdSoyad</span>
+                                    <span class="badge bg-secondary" style="font-weight: normal;">@item.DegisiklikTarihi?.ToString("dd.MM HH:mm")</span>
+                                </div>
+                                <div class="p-2 rounded" style="background-color: #f8f9fa; font-size: 0.85rem; color: #495057; font-style: italic;">
+                                    "@item.EskiAciklama"
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+        }
+    <div class="row mt-3">
+        <div class="col-12 text-end">
+            <RadzenButton Text="Kapat" Click="() => ds.Close(false)" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" />
+        </div>
+    </div>
+</div>
+        , new DialogOptions() { Width = "95%", Height = "auto", CloseDialogOnOverlayClick = true });
+    }
+
+    async Task PersonelVerileriniHazirla()
+    {
+        try { tumPersoneller = await BilgiNotuService.GetPersonelSecimListesi(); amirliklerListesi = tumPersoneller.Select(p => p.BirimAdi).Distinct().OrderBy(x => x).ToList(); filtrelenmisPersonelListesi = tumPersoneller.ToList(); await MevcutPersonelleriYukle(); } catch { }
+    }
+    async Task MevcutPersonelleriYukle() { mevcutAtananlar = await BilgiNotuService.GetAtananPersoneller(Id); }
+    void OnAmirlikChange(object value) { seciliYeniPersoneller = null; filtrelenmisPersonelListesi = (value == null || string.IsNullOrEmpty(value.ToString())) ? tumPersoneller.ToList() : tumPersoneller.Where(p => p.BirimAdi == value.ToString()).ToList(); }
+    async Task YeniPersonelEkle()
+    {
+        if (seciliYeniPersoneller == null || !seciliYeniPersoneller.Any()) return;
+        try { var request = new BilgiNotuPersonelEkleRequest_aip6 { BilgiNotuId = Id, EklenecekPersonelIds = seciliYeniPersoneller.ToList() }; await BilgiNotuService.SonradanPersonelEkle(request); NotificationService.Notify(NotificationSeverity.Success, "Başarılı", "Eklendi."); await MevcutPersonelleriYukle(); seciliYeniPersoneller = null; }
+        catch (Exception ex) { NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message); }
+    }
+
+    // Popup Açma Metodu
+    // Popup Açma Metodu
+    async Task OkunduBilgisiGoster(int gelismeId)
+    {
+        var liste = await BilgiNotuService.GetOkunduDetay(gelismeId);
+
+        await DialogService.OpenAsync("Okundu Bilgisi", ds =>
+            @<div style="padding: 10px;">
+                <RadzenDataGrid Data="@liste" TItem="OkunduDetayDto" AllowPaging="true" PageSize="10" Class="mb-3">
+                    <Columns>
+                        <RadzenDataGridColumn TItem="OkunduDetayDto" Property="PersonelAd" Title="Personel" />
+                        <RadzenDataGridColumn TItem="OkunduDetayDto" Property="BirimAdi" Title="Birim" />
+                        <RadzenDataGridColumn TItem="OkunduDetayDto" Title="Durum" Width="130px" TextAlign="TextAlign.Center">
+                            <Template Context="data">
+                                @if (data.OkunduMu)
+                                {
+                                    <span style="color:var(--rz-primary); font-weight:bold;">
+                                        <RadzenIcon Icon="done_all" /> @data.OkunmaTarihi?.ToString("HH:mm")
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted"><RadzenIcon Icon="check" /> İletildi</span>
+                                }
+                            </Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+
+                <div class="text-end">
+                    <RadzenButton Text="Kapat" Click="() => ds.Close()" ButtonStyle="ButtonStyle.Light" />
+                </div>
+            </div>
+        , new DialogOptions { Width = "600px" });
+    }
+
+    async Task KisiselNotlariYukle()
+    {
+        try
+        {
+            kisiselNotListesi = await BilgiNotuService.GetYoneticiNotlari(Id, UserState.CurrentUser.Id);
+        }
+        catch { }
+    }
+
+    async Task KisiselNotEkle()
+    {
+        if (string.IsNullOrWhiteSpace(yeniKisiselNot)) return;
+
+        isNotSaving = true;
+        try
+        {
+            var dto = new YoneticiNotuDto
+            {
+                BilgiNotuId = Id,
+                PersonelId = UserState.CurrentUser.Id,
+                Icerik = yeniKisiselNot
+            };
+
+            await BilgiNotuService.YoneticiNotuEkle(dto);
+
+            NotificationService.Notify(NotificationSeverity.Success, "Eklendi", "Notunuz listeye eklendi.");
+            yeniKisiselNot = ""; // Kutuyu temizle
+            await KisiselNotlariYukle(); // Listeyi yenile
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", "Not kaydedilemedi.");
+        }
+        finally
+        {
+            isNotSaving = false;
+        }
+    }
+
+    async Task KisiselNotSil(YoneticiNotuDto not)
+    {
+        var onay = await DialogService.Confirm("Bu notu silmek istediğinize emin misiniz?", "Sil", new ConfirmOptions() { OkButtonText = "Evet", CancelButtonText = "Hayır" });
+        if (onay == true)
+        {
+            await BilgiNotuService.YoneticiNotuSil(not.Id);
+            await KisiselNotlariYukle();
+        }
+    }
+
+    string GetInitials(string n) => string.IsNullOrEmpty(n) ? "?" : n.Substring(0, 1).ToUpper();
+    string ShortenUnit(string u) => (u?.Length > 20) ? u.Substring(0, 17) + "..." : u ?? "";
+}

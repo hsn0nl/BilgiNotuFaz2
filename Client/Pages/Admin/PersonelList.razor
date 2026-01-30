@@ -1,0 +1,155 @@
+﻿@page "/admin/personeller"
+@using KurumsalBilgiNotu.Shared.DTOs
+@using KurumsalBilgiNotu.Client.Services
+@inject PersonelClientService PersonelService
+@inject NavigationManager NavManager
+@inject DialogService DialogService
+
+<style>
+    /* Responsive Düzen */
+    @@media (min-width: 769px) {
+        .mobile-list {
+            display: none !important;
+        }
+
+        .desktop-grid {
+            display: block !important;
+        }
+    }
+
+    @@media (max-width: 768px) {
+        .mobile-list {
+            display: block !important;
+        }
+
+        .desktop-grid {
+            display: none !important;
+        }
+    }
+    /* Kart stilleri */
+    .personel-card {
+        border-left: 5px solid #0d6efd;
+        margin-bottom: 1rem;
+    }
+
+    .status-badge {
+        float: right;
+    }
+</style>
+
+<RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Class="mb-3">
+    <RadzenText TextStyle="TextStyle.H5" TagName="TagName.H3" Class="m-0">Personel Listesi</RadzenText>
+</RadzenStack>
+
+<div class="desktop-grid">
+    <RadzenCard>
+        <RadzenDataGrid @ref="grid" Data="@personeller" Count="@totalCount" LoadData="@LoadData"
+                        PageSize="10" AllowPaging="true" AllowSorting="true" AllowFiltering="true"
+                        FilterMode="FilterMode.Simple" IsLoading="@isLoading" EmptyText="Kayıt bulunamadı.">
+            <Columns>
+                <RadzenDataGridColumn TItem="PersonelGridDto_aip6" Property="SicilNo" Title="Sicil" Width="100px" />
+                <RadzenDataGridColumn TItem="PersonelGridDto_aip6" Property="AdSoyad" Title="Ad Soyad" />
+                <RadzenDataGridColumn TItem="PersonelGridDto_aip6" Property="RolAdi" Title="Rol" Width="150px">
+                    <Template Context="data"><RadzenBadge BadgeStyle="BadgeStyle.Info" Text="@data.RolAdi" /></Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="PersonelGridDto_aip6" Property="BirimAdi" Title="Birim" />
+                <RadzenDataGridColumn TItem="PersonelGridDto_aip6" Property="AktifMi" Title="Durum" Width="100px">
+                    <Template Context="data">
+                        <RadzenBadge BadgeStyle="@(data.AktifMi? BadgeStyle.Success: BadgeStyle.Danger)" Text="@(data.AktifMi ? "Aktif" : "Pasif")" />
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="PersonelGridDto_aip6" Filterable="false" Sortable="false" TextAlign="TextAlign.Right" Width="120px">
+                    <Template Context="data">
+                        <RadzenButton Icon="edit" ButtonStyle="ButtonStyle.Light" Variant="Variant.Flat" Size="ButtonSize.Medium" Click="@(args => EditPersonel(data.Id))" />
+                        <RadzenButton Icon="lock_open" ButtonStyle="ButtonStyle.Warning" Variant="Variant.Flat" Size="ButtonSize.Medium" Class="ms-1" Click="@(args => YetkiAta(data.Id, data.AdSoyad))" />
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    </RadzenCard>
+</div>
+
+<div class="mobile-list">
+    <RadzenDataList Data="@personeller" Count="@totalCount" LoadData="@LoadData"
+                    AllowPaging="true" PageSize="5" IsLoading="@isLoading" WrapItems="true">
+        <Template Context="data">
+            <RadzenCard Class="personel-card shadow-sm">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small">Sicil: @data.SicilNo</span>
+                    <RadzenBadge BadgeStyle="@(data.AktifMi? BadgeStyle.Success: BadgeStyle.Danger)" Text="@(data.AktifMi ? "Aktif" : "Pasif")" />
+                </div>
+
+                <div class="mb-2">
+                    <RadzenText TextStyle="TextStyle.Subtitle1" Class="m-0 fw-bold">@data.AdSoyad</RadzenText>
+                    <div class="text-muted small">@data.RolAdi</div>
+                </div>
+
+                <div class="mb-3 text-muted small">
+                    <RadzenIcon Icon="business" Style="font-size: 0.8rem;" /> @data.BirimAdi
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 border-top pt-2">
+                    <RadzenButton Text="Düzenle" Icon="edit" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@(args => EditPersonel(data.Id))" />
+                    <RadzenButton Text="Yetkiler" Icon="lock_open" ButtonStyle="ButtonStyle.Warning" Size="ButtonSize.Small" Click="@(args => YetkiAta(data.Id, data.AdSoyad))" />
+                </div>
+            </RadzenCard>
+        </Template>
+    </RadzenDataList>
+</div>
+
+@code {
+    RadzenDataGrid<PersonelGridDto_aip6> grid;
+    IEnumerable<PersonelGridDto_aip6> personeller;
+    int totalCount;
+    bool isLoading;
+
+    async Task LoadData(LoadDataArgs args)
+    {
+        isLoading = true;
+        var request = new PersonelFiltreRequest_aip6
+        {
+            Skip = args.Skip ?? 0,
+            Take = args.Top ?? 10
+        };
+
+        // Filtreleme mantığı (Basit filtreler için)
+        if (args.Filters != null)
+        {
+            foreach (var filter in args.Filters)
+            {
+                switch (filter.Property)
+                {
+                    case "SicilNo": request.Sicil = filter.FilterValue?.ToString(); break;
+                    case "AdSoyad": request.AdSoyad = filter.FilterValue?.ToString(); break;
+                    case "RolAdi": request.Rol = filter.FilterValue?.ToString(); break;
+                    case "BirimAdi": request.Birim = filter.FilterValue?.ToString(); break;
+                    case "AktifMi":
+                        if (bool.TryParse(filter.FilterValue?.ToString(), out bool aktif)) request.AktifMi = aktif;
+                        break;
+                }
+            }
+        }
+
+        var result = await PersonelService.GetPersoneller(request);
+        personeller = result.Items;
+        totalCount = result.TotalCount;
+        isLoading = false;
+    }
+
+    async Task EditPersonel(int id)
+    {
+        // Dialog ayarları mobil uyumlu (Width %95)
+        var result = await DialogService.OpenAsync<PersonelEditDialog>("Personel Düzenle",
+               new Dictionary<string, object>() { { "PersonelId", id } },
+               new DialogOptions() { Width = "95%", Height = "auto" });
+
+        if (result == true) await LoadData(new LoadDataArgs()); // Reload yerine LoadData çağırarak listeyi yenile
+    }
+
+    async Task YetkiAta(int id, string adSoyad)
+    {
+        await DialogService.OpenAsync<PersonelYetkiDialog>($"Yetkiler: {adSoyad}",
+               new Dictionary<string, object>() { { "PersonelId", id } },
+               new DialogOptions() { Width = "95%",  Height = "auto" });
+    }
+}

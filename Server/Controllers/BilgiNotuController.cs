@@ -286,5 +286,36 @@ namespace KurumsalBilgiNotu.Server.Controllers
             await _service.YoneticiNotuSilAsync(req.Id);
             return Ok();
         }
+
+        [HttpPost("birlestirilecek-personeller")]
+        public async Task<IActionResult> GetBirlestirilecekPersoneller([FromBody] List<int> notIds)
+        {
+            var list = await _service.GetNotlardakiPersonellerAsync(notIds);
+            return Ok(list);
+        }
+
+        [HttpPost("birlestir")]
+        public async Task<IActionResult> Birlestir([FromBody] BilgiNotuBirlestirRequest_aip6 request)
+        {
+            await _service.BirlestirVeKaydetAsync(request);
+            return Ok(new { message = "Birleştirme başarılı." });
+        }
+
+        // YENİ VE DÜZELTİLMİŞ FİLTRELEME ENDPOINT'İ
+        [HttpPost("listele-filtreli/{kullaniciId}")]
+        public async Task<IActionResult> ListeleFiltreli(int kullaniciId, [FromBody] BilgiNotuFiltreRequest_aip6 request)
+        {
+            // Kullanıcı ID'sini artık URL'den alıyoruz, hata vermeyecek.
+            var result = await _service.ListeleFiltreliAsync(request, kullaniciId);
+            return Ok(result);
+        }
+
+        // GELİŞME SEÇEREK BİRLEŞTİRME
+        [HttpPost("birlestirilecek-gelismeler")]
+        public async Task<IActionResult> GetBirlestirilecekGelismeler([FromBody] List<int> notIds)
+        {
+            var list = await _service.GetNotlardakiGelismelerAsync(notIds);
+            return Ok(list);
+        }
     }
 }

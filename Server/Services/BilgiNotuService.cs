@@ -95,6 +95,93 @@ namespace KurumsalBilgiNotu.Server.Services
             }
         }
 
+
+        // YENİ METOT: Sadece Bilgi Notu Filtreleme İçin
+        public async Task<PagedResult_aip6<BilgiNotuListeDto_aip6>> ListeleFiltreliAsync(BilgiNotuFiltreRequest_aip6 request, int aktifKullaniciId)
+        {
+            // 1. Temel Sorgu (Senin mevcut yetki mantığın)
+            var query = _context.BilgiNotlaris
+                .Include(bn => bn.Baslik)
+                .Include(bn => bn.OlusturanPersonel)
+                .Include(bn => bn.NotAtamalars)
+                .Where(bn =>
+                    bn.OlusturanPersonelId == aktifKullaniciId ||
+                    bn.NotAtamalars.Any(na => na.HedefPersonelId == aktifKullaniciId)
+                )
+                .AsQueryable();
+
+            // 2. FİLTRELER
+
+            // A) Arama Metni (Başlık veya Konu)
+            if (!string.IsNullOrEmpty(request.AramaMetni))
+            {
+                string arama = request.AramaMetni.ToLower();
+                query = query.Where(bn =>
+                    bn.Baslik.BaslikAdi.ToLower().Contains(arama) ||
+                    bn.Konu.ToLower().Contains(arama));
+            }
+
+            // B) Durum Filtresi
+            if (!string.IsNullOrEmpty(request.Durum) && request.Durum != "Tümü")
+            {
+                query = query.Where(bn => bn.Durum == request.Durum);
+            }
+
+            // C) TEK TARİH FİLTRESİ
+            // Eğer kullanıcı bir tarih seçtiyse, veritabanındaki "Tarih" alanı O GÜN olanları getirir.
+            if (request.Tarih.HasValue)
+            {
+                var secilenGun = request.Tarih.Value.Date;
+                // Veritabanındaki tarihin sadece GÜN kısmına bakıyoruz
+                query = query.Where(bn => bn.Tarih.Value.Date == secilenGun);
+            }
+
+            // 3. Sayfalama ve Veriyi Çekme
+            var count = await query.CountAsync();
+
+            var pagedEntities = await query
+                .OrderByDescending(bn => bn.Tarih)
+                .Skip(request.Skip)
+                .Take(request.Take)
+                .ToListAsync();
+
+            // 4. Okundu İşaretleme (Senin mantığın aynen korundu)
+            var entityIds = pagedEntities.Select(e => e.Id).ToList();
+            var okunacakAtamalar = await _context.NotAtamalars
+                .Where(na => entityIds.Contains(na.BilgiNotuId) &&
+                             na.HedefPersonelId == aktifKullaniciId &&
+                             na.OkunduMu == false)
+                .ToListAsync();
+
+            if (okunacakAtamalar.Any())
+            {
+                foreach (var atama in okunacakAtamalar)
+                {
+                    atama.OkunduMu = true;
+                    atama.OkunmaTarihi = DateTime.Now;
+                }
+                await _context.SaveChangesAsync();
+            }
+
+            // 5. DTO Dönüşümü
+            var items = pagedEntities.Select(bn => new BilgiNotuListeDto_aip6
+            {
+                Id = bn.Id,
+                BaslikAdi = bn.Baslik.BaslikAdi,
+                Konu = bn.Konu.Length > 100 ? bn.Konu.Substring(0, 100) + "..." : bn.Konu,
+                Tarih = (DateTime)bn.Tarih,
+                OlusturanPersonelAd = bn.OlusturanPersonel.AdSoyad,
+                Durum = bn.Durum,
+                // ARTIK DOĞRUDAN KOLONA BAKIYORUZ
+                BirlesimMi = bn.BirlestirmeMi,
+                OkunduMu = true,
+                OkunduDurumu = bn.NotAtamalars.All(na => (bool)na.OkunduMu) ? 2 : 1
+            })
+            .ToList();
+
+            return new PagedResult_aip6<BilgiNotuListeDto_aip6> { TotalCount = count, Items = items };
+        }
+
         // 2. Notları Listele (Giriş Yapan Kişiye Göre)
         // 2. Notları Listele (GÜNCELLENDİ: Otomatik Okundu İşaretleme)
         public async Task<PagedResult_aip6<BilgiNotuListeDto_aip6>> ListeleAsync(PersonelFiltreRequest_aip6 request, int aktifKullaniciId)
@@ -198,14 +285,15 @@ namespace KurumsalBilgiNotu.Server.Services
         {
             var not = await _context.BilgiNotlaris
                 .Include(bn => bn.Baslik)
-                .Include(bn => bn.OlusturanPersonel)
-                    .ThenInclude(p => p.Amirlik) // Birim adı için
-                .Include(bn => bn.Gelismelers)
-                    .ThenInclude(g => g.EkleyenPersonel)
-                .Include(bn => bn.Gelismelers)
-                    .ThenInclude(g => g.SonDuzenleyen)
+                .Include(bn => bn.OlusturanPersonel).ThenInclude(p => p.Amirlik)
+                // Birleşen parçaları çek
+                .Include(bn => bn.Bilesenler).ThenInclude(b => b.BilesenBilgiNotu).ThenInclude(bb => bb.Baslik)
+                // Gelişmeleri ve kaynaklarını çek
+                .Include(bn => bn.Gelismelers).ThenInclude(g => g.EkleyenPersonel)
+                .Include(bn => bn.Gelismelers).ThenInclude(g => g.SonDuzenleyen)
+                .Include(bn => bn.Gelismelers).ThenInclude(g => g.KaynakBilgiNotu).ThenInclude(kb => kb.Baslik)
                 .FirstOrDefaultAsync(bn => bn.Id == id);
-                
+
             if (not == null) return null;
 
             return new BilgiNotuDetayDto_aip6
@@ -216,8 +304,14 @@ namespace KurumsalBilgiNotu.Server.Services
                 Tarih = (DateTime)not.Tarih,
                 OlusturanAd = not.OlusturanPersonel.AdSoyad,
                 Durum = not.Durum,
-                // Birim adı mantığı (Amirlik yoksa Müdürlük vb. bakılabilir, şimdilik basit tuttum)
                 BirimAdi = not.OlusturanPersonel.Amirlik?.Ad ?? "Üst Yönetim",
+
+                // YENİ: Birleştirme Detayları
+                BirlestirmeMi = not.BirlestirmeMi,
+                BirlestirenPersonelAd = not.OlusturanPersonel.AdSoyad,
+                BilesenNotBilgileri = not.Bilesenler
+                    .Select(b => $"#{b.BilesenBilgiNotuId} {b.BilesenBilgiNotu.Baslik.BaslikAdi}")
+                    .ToList(),
 
                 Gelismeler = not.Gelismelers.OrderByDescending(g => g.Tarih).Select(g => new GelismeDto_aip6
                 {
@@ -226,16 +320,19 @@ namespace KurumsalBilgiNotu.Server.Services
                     EkleyenAd = g.EkleyenPersonel.AdSoyad,
                     Aciklama = g.Aciklama,
                     DosyaYolu = g.DosyaYolu,
-
-                    SonDuzenleyenAd = g.SonDuzenleyen != null ? g.SonDuzenleyen.AdSoyad : null,
+                    SonDuzenleyenAd = g.SonDuzenleyen?.AdSoyad,
                     SonDuzenlemeTarihi = g.SonDuzenlemeTarihi,
-                    // Eğer tüm atananlar okuduysa 2 (Mavi), yoksa 1 (Gri)
-                    OkunduDurumu= _context.GelismeOkunduBilgisis
+
+                    // YENİ: Kaynak Bilgisi
+                    KaynakBilgiNotuId = g.KaynakBilgiNotuId,
+                    KaynakBilgiNotuBaslik = g.KaynakBilgiNotu != null
+                        ? $"#{g.KaynakBilgiNotu.Id} {g.KaynakBilgiNotu.Baslik.BaslikAdi}"
+                        : null,
+
+                    OkunduDurumu = _context.GelismeOkunduBilgisis
                                     .Where(ok => ok.GelismeId == g.Id)
                                     .Select(ok => ok.OkunduMu)
-                                    .ToList()
-                                    .All(ok => ok) ? 2 : 1
-
+                                    .ToList().All(ok => ok) ? 2 : 1
                 }).ToList()
             };
         }
@@ -757,6 +854,186 @@ namespace KurumsalBilgiNotu.Server.Services
                 _context.YoneticiNotlaris.Remove(not);
                 await _context.SaveChangesAsync();
             }
+        }
+
+        // --- BİRLEŞTİRME İŞLEMLERİ (MERGE) ---
+
+        // 1. Seçilen notlarda tanımlı olan TÜM personelleri (Tekrarsız) getirir.
+        // Dialog açıldığında "Mevcut Personeller" listesini doldurmak için kullanacağız.
+        public async Task<List<PersonelSecimDto_aip6>> GetNotlardakiPersonellerAsync(List<int> notIds)
+        {
+            // Bu notlara atanmış tüm personelleri bul
+            var personeller = await _context.NotAtamalars
+                .Where(na => notIds.Contains(na.BilgiNotuId))
+                .Include(na => na.HedefPersonel)
+                .ThenInclude(p => p.Amirlik)
+                .Select(na => new PersonelSecimDto_aip6
+                {
+                    Id = na.HedefPersonelId,
+                    AdSoyad = na.HedefPersonel.AdSoyad,
+                    AmirlikId = na.HedefPersonel.AmirlikId,
+                    BirimAdi = na.HedefPersonel.Amirlik != null ? na.HedefPersonel.Amirlik.Ad : "Üst Yönetim"
+                })
+                .ToListAsync();
+
+            // Aynı kişi birden fazla notta olabilir, Distinct (Tekilleştirme) yapıyoruz
+            return personeller
+                .GroupBy(p => p.Id)
+                .Select(g => g.First())
+                .OrderBy(p => p.AdSoyad)
+                .ToList();
+        }
+
+        // 2. Birleştirme İşlemini Yapan Ana Metot
+        public async Task BirlestirVeKaydetAsync(BilgiNotuBirlestirRequest_aip6 request)
+        {
+            using var transaction = await _context.Database.BeginTransactionAsync();
+            try
+            {
+                // 1. Başlık Kontrolü
+                if ((request.BaslikId == null || request.BaslikId == 0) && !string.IsNullOrEmpty(request.YeniBaslikAdi))
+                {
+                    var mevcutBaslik = await _context.BaslikTanimlaris.FirstOrDefaultAsync(b => b.BaslikAdi.ToLower() == request.YeniBaslikAdi.ToLower());
+                    if (mevcutBaslik != null) request.BaslikId = mevcutBaslik.Id;
+                    else
+                    {
+                        var yeniBaslik = new BaslikTanimlari_aip6 { BaslikAdi = request.YeniBaslikAdi, AktifMi = true };
+                        _context.BaslikTanimlaris.Add(yeniBaslik);
+                        await _context.SaveChangesAsync();
+                        request.BaslikId = yeniBaslik.Id;
+                    }
+                }
+
+                // 2. YENİ NOTU OLUŞTUR (Veritabanındaki BirlestirmeMi = true yapıyoruz)
+                var yeniNot = new BilgiNotlari_aip6
+                {
+                    BaslikId = (int)request.BaslikId,
+                    Konu = request.YeniKonu,
+                    OlusturanPersonelId = request.OlusturanPersonelId,
+                    Tarih = DateTime.Now,
+                    Durum = "Acik",
+                    BirlestirmeMi = true // <--- KRİTİK NOKTA
+                };
+
+                _context.BilgiNotlaris.Add(yeniNot);
+                await _context.SaveChangesAsync();
+
+                // 3. BİLEŞENLERİ (İLİŞKİLERİ) KAYDET
+                foreach (var eskiNotId in request.KaynakNotIds)
+                {
+                    _context.BilgiNotuBilesenleris.Add(new BilgiNotuBilesenleri_aip6
+                    {
+                        AnaBilgiNotuId = yeniNot.Id,
+                        BilesenBilgiNotuId = eskiNotId
+                    });
+                }
+
+                // 4. PERSONEL ATAMALARI
+                var eklenecekPersoneller = request.HedefPersonelIds ?? new List<int>();
+                if (!eklenecekPersoneller.Contains(request.OlusturanPersonelId)) eklenecekPersoneller.Add(request.OlusturanPersonelId);
+
+                foreach (var pid in eklenecekPersoneller.Distinct())
+                {
+                    _context.NotAtamalars.Add(new NotAtamalar_aip6
+                    {
+                        BilgiNotuId = yeniNot.Id,
+                        HedefPersonelId = pid,
+                        OkunduMu = (pid == request.OlusturanPersonelId),
+                        AtanmaTarihi = DateTime.Now
+                    });
+                }
+
+                // 5. TARİHÇE AKTARIMI (Kaynak ID ile)
+                // 5. TARİHÇE AKTARIMI (GÜNCELLENDİ: Geçmiş Kayıtlarını da Taşıyoruz)
+                if (request.SecilenGelismeIds != null && request.SecilenGelismeIds.Any())
+                {
+                    var secilenGelismeler = await _context.Gelismelers
+                        .Where(g => request.SecilenGelismeIds.Contains(g.Id))
+                        .OrderBy(g => g.Tarih)
+                        .ToListAsync();
+
+                    foreach (var eskiG in secilenGelismeler)
+                    {
+                        // A) Yeni Gelişmeyi Oluştur
+                        var kopyaGelisme = new Gelismeler_aip6
+                        {
+                            BilgiNotuId = yeniNot.Id,
+                            EkleyenPersonelId = eskiG.EkleyenPersonelId,
+                            Aciklama = eskiG.Aciklama,
+                            Tarih = DateTime.Now,
+                            DosyaYolu = eskiG.DosyaYolu,
+                            KaynakBilgiNotuId = eskiG.BilgiNotuId,
+
+                            // Düzenleme bilgilerini de taşıyalım ki "Düzenlendi" ikonu çıksın
+                            SonDuzenleyenId = eskiG.SonDuzenleyenId,
+                            SonDuzenlemeTarihi = eskiG.SonDuzenlemeTarihi
+                        };
+                        _context.Gelismelers.Add(kopyaGelisme);
+
+                        // ID oluşması için ara kayıt yapıyoruz
+                        await _context.SaveChangesAsync();
+
+                        // B) Varsa Düzenleme Geçmişini (History) Kopyala
+                        // Eski gelişmenin geçmiş kayıtlarını bul
+                        var eskiGecmisKayitlari = await _context.GelismeGecmisis
+                            .Where(gg => gg.GelismeId == eskiG.Id)
+                            .ToListAsync();
+
+                        if (eskiGecmisKayitlari.Any())
+                        {
+                            foreach (var hist in eskiGecmisKayitlari)
+                            {
+                                var yeniGecmis = new GelismeGecmisi_aip6
+                                {
+                                    GelismeId = kopyaGelisme.Id, // Yeni oluşan gelişmeye bağlıyoruz
+                                    EskiAciklama = hist.EskiAciklama,
+                                    DegistirenPersonelId = hist.DegistirenPersonelId,
+                                    DegisiklikTarihi = hist.DegisiklikTarihi
+                                };
+                                _context.GelismeGecmisis.Add(yeniGecmis);
+                            }
+                            // Geçmiş kayıtlarını toplu kaydet
+                            await _context.SaveChangesAsync();
+                        }
+                    }
+                }
+
+                // 6. Eski Notları Kapat
+                var eskiNotlar = await _context.BilgiNotlaris
+                    .Where(bn => request.KaynakNotIds.Contains(bn.Id))
+                    .ToListAsync();
+                
+                foreach (var not in eskiNotlar) not.Durum = "Kapali";
+
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
+        // Birleştirme dialogunda göstermek için kaynak notların gelişmelerini çeker
+        public async Task<List<GelismeDto_aip6>> GetNotlardakiGelismelerAsync(List<int> notIds)
+        {
+            return await _context.Gelismelers
+                .Where(g => notIds.Contains(g.BilgiNotuId))
+                .Include(g => g.EkleyenPersonel)
+                .Include(g => g.BilgiNotu).ThenInclude(b => b.Baslik) // Hangi nottan geldiğini göstermek için
+                .OrderBy(g => g.Tarih)
+                .Select(g => new GelismeDto_aip6
+                {
+                    Id = g.Id,
+                    Tarih = (DateTime)g.Tarih,
+                    EkleyenAd = g.EkleyenPersonel.AdSoyad,
+                    Aciklama = g.Aciklama,
+                    // Dialogda göstermek için kaynak bilgisi
+                    KaynakBilgiNotuBaslik = $"#{g.BilgiNotu.Id} {g.BilgiNotu.Baslik.BaslikAdi}",
+                    SeciliMi = true // Varsayılan hepsi seçili gelsin
+                })
+                .ToListAsync();
         }
     }
 }

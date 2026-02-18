@@ -16,5 +16,11 @@ namespace KurumsalBilgiNotu.Shared.Models
         public int PersonelId { get; set; }
         [Column("yetki_id")]
         public int YetkiId { get; set; }
+
+        [ForeignKey("PersonelId")]
+        public virtual Personel_aip6 Personel { get; set; } = null!;
+
+        [ForeignKey("YetkiId")]
+        public virtual Yetkiler_aip6 Yetki { get; set; } = null!;
     }
 }

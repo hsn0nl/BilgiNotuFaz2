@@ -16,6 +16,12 @@ namespace KurumsalBilgiNotu.Shared.DTOs
         public string Durum { get; set; } = null!; // Acik, Kapali
         public string BirimAdi { get; set; } = null!; // Rapor için lazım
 
+        // YENİ: Birleştirme Bilgileri
+        public bool BirlestirmeMi { get; set; }
+        public string? BirlestirenPersonelAd { get; set; }
+        // Birleşen eski notların ID ve Başlıkları (Örn: "15 - Yıllık Rapor")
+        public List<string> BilesenNotBilgileri { get; set; } = new();
+
         public List<GelismeDto_aip6> Gelismeler { get; set; } = new();
     }
 }

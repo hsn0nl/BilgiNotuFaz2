@@ -23,6 +23,10 @@ namespace KurumsalBilgiNotu.Shared.DTOs
         // 1: Gri Tik (Ben okudum ama herkes okumadı)
         // 2: Mavi Tik (Herkes okudu)
         public int OkunduDurumu { get; set; }
+
+        // YENİ: Bu gelişme hangi nottan geldi?
+        public int? KaynakBilgiNotuId { get; set; }
+        public string? KaynakBilgiNotuBaslik { get; set; } // Tabloda göstermek için
     }
 
 }

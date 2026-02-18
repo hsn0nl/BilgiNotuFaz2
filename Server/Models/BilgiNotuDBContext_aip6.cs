@@ -35,7 +35,7 @@ namespace KurumsalBilgiNotu.Server.Models
         public virtual DbSet<GelismeOkunduBilgisi_aip6> GelismeOkunduBilgisis { get; set; } = null!;
         public virtual DbSet<YoneticiNotlari_aip6> YoneticiNotlaris { get; set; } = null!;
         public virtual DbSet<KurumsalBilgiNotu.Shared.Models.ArsivBelgeleri_aip6> ArsivBelgeleris { get; set; } = null!;
-
+        public virtual DbSet<BilgiNotuBilesenleri_aip6> BilgiNotuBilesenleris { get; set; } = null!;
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
@@ -48,10 +48,6 @@ namespace KurumsalBilgiNotu.Server.Models
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
-            // 1. Enum Tanımları (Zaten vardı, koruyoruz)
-            modelBuilder.HasPostgresEnum("birim_tipi", new[] { "daire_baskanligi", "mudurluk", "amirlik" })
-                .HasPostgresEnum("rol_tipi", new[] { "daire_baskani", "mudur", "mudur_yardimcisi", "amir", "memur" });
-
             // 2. Amirlikler
             modelBuilder.Entity<Amirlikler_aip6>(entity =>
             {

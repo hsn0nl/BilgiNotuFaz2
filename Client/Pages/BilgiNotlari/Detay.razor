@@ -177,6 +177,24 @@
             </RadzenAccordion>
         </div>
 
+        @if (detay.BirlestirmeMi)
+        {
+            <div class="alert alert-info d-flex align-items-center shadow-sm mb-4" role="alert" style="border-left: 5px solid #8e44ad;">
+                <RadzenIcon Icon="merge_type" Style="font-size: 2rem; margin-right: 15px; color: #8e44ad;" />
+                <div>
+                    <h5 class="alert-heading m-0 fw-bold">Birleştirilmiş Kayıt</h5>
+                    <p class="mb-0 small">
+                        Bu bilgi notu <strong>@detay.BirlestirenPersonelAd</strong> tarafından şu notlar birleştirilerek oluşturulmuştur:
+                        <br />
+                        @foreach (var kaynak in detay.BilesenNotBilgileri)
+                        {
+                            <span class="badge bg-light text-dark border me-1">@kaynak</span>
+                        }
+                    </p>
+                </div>
+            </div>
+        }
+
         <div class="d-flex justify-content-between align-items-center mb-3 page-header">
             <div>
                 <RadzenText TextStyle="TextStyle.H3" TagName="TagName.H1" Class="m-0" Style="font-weight: 800; color: #333;">@detay.Baslik</RadzenText>
@@ -228,6 +246,26 @@
                     </RadzenDataGridColumn>
                     <RadzenDataGridColumn TItem="GelismeDto_aip6" Property="Tarih" Title="Tarih" Width="150px" FormatString="{0:dd.MM.yyyy HH:mm}" />
                     <RadzenDataGridColumn TItem="GelismeDto_aip6" Property="EkleyenAd" Title="Ekleyen" Width="160px" />
+
+                    @if (detay.BirlestirmeMi)
+                    {
+                        <RadzenDataGridColumn TItem="GelismeDto_aip6" Title="Kaynak" Width="160px">
+                            <Template Context="data">
+                                @if (!string.IsNullOrEmpty(data.KaynakBilgiNotuBaslik))
+                                {
+                                    <RadzenBadge BadgeStyle="BadgeStyle.Base" IsPill="true" Shade="Shade.Lighter"
+                                                 Class="text-dark border text-truncate"
+                                                 Style="max-width: 140px; font-size: 0.75rem; display:block;"
+                                                 Text="@data.KaynakBilgiNotuBaslik"
+                                                 MouseEnter="@(args => NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Info, Summary = "Kaynak", Detail = data.KaynakBilgiNotuBaslik, Duration = 2000 }))" />
+                                }
+                                else
+                                {
+                                    <span class="text-muted small" style="font-style: italic;">- Yeni -</span>
+                                }
+                            </Template>
+                        </RadzenDataGridColumn>
+                    }
                     <RadzenDataGridColumn TItem="GelismeDto_aip6" Property="Aciklama" Title="Açıklama">
                         <Template Context="data">
                             <div>@data.Aciklama</div>
@@ -237,6 +275,7 @@
                             }
                         </Template>
                     </RadzenDataGridColumn>
+                   
                     <RadzenDataGridColumn TItem="GelismeDto_aip6" Title="Dosya" Width="70px" TextAlign="TextAlign.Center">
                         <Template Context="data">
                             @if (!string.IsNullOrEmpty(data.DosyaYolu))

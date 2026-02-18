@@ -38,6 +38,13 @@ namespace KurumsalBilgiNotu.Shared.Models
         [Column("son_duzenleme_tarihi", TypeName = "timestamp without time zone")]
         public DateTime? SonDuzenlemeTarihi { get; set; }
 
+        // Eğer bu gelişme birleştirme sonucu geldiyse, orijinal notun ID'si burada duracak
+        [Column("kaynak_bilgi_notu_id")]
+        public int? KaynakBilgiNotuId { get; set; }
+
+        [ForeignKey("KaynakBilgiNotuId")]
+        public virtual BilgiNotlari_aip6? KaynakBilgiNotu { get; set; }
+
         // İlişki (Personel tablosuna)
         [ForeignKey("SonDuzenleyenId")]
         [InverseProperty("DuzenlenenGelismeler")] // Personel modeline bu ismi ekleyeceğiz

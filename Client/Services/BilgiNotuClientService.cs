@@ -193,5 +193,37 @@ namespace KurumsalBilgiNotu.Client.Services
         {
             await _http.PostAsJsonAsync("api/bilginotu/yonetici-notu-sil", new IdRequest_aip6 { Id = id });
         }
+
+        // Not ID listesini gönderip, bu notlardaki tekil personel listesini alır
+        public async Task<List<PersonelSecimDto_aip6>> GetBirlestirilecekPersoneller(List<int> notIds)
+        {
+            var response = await _http.PostAsJsonAsync("api/bilginotu/birlestirilecek-personeller", notIds);
+            return await response.Content.ReadFromJsonAsync<List<PersonelSecimDto_aip6>>();
+        }
+
+        // Birleştirme isteğini sunucuya gönderir
+        public async Task Birlestir(BilgiNotuBirlestirRequest_aip6 request)
+        {
+            var response = await _http.PostAsJsonAsync("api/bilginotu/birlestir", request);
+            if (!response.IsSuccessStatusCode)
+            {
+                var error = await response.Content.ReadAsStringAsync();
+                throw new Exception(error);
+            }
+        }
+
+        // Parametre olarak personelId ekledik
+        public async Task<PagedResult_aip6<BilgiNotuListeDto_aip6>> ListeleFiltreli(int personelId, BilgiNotuFiltreRequest_aip6 request)
+        {
+            // URL'nin sonuna ID'yi ekleyerek gönderiyoruz
+            var response = await _http.PostAsJsonAsync($"api/bilginotu/listele-filtreli/{personelId}", request);
+            return await response.Content.ReadFromJsonAsync<PagedResult_aip6<BilgiNotuListeDto_aip6>>();
+        }
+
+        public async Task<List<GelismeDto_aip6>> GetBirlestirilecekGelismeler(List<int> notIds)
+        {
+            var response = await _http.PostAsJsonAsync("api/bilginotu/birlestirilecek-gelismeler", notIds);
+            return await response.Content.ReadFromJsonAsync<List<GelismeDto_aip6>>();
+        }
     }
 }

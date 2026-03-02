@@ -113,34 +113,24 @@
 <RadzenText TextStyle="TextStyle.H4" Class="mb-4" Style="font-weight:800; color:#333;">Yeni Bilgi Notu Oluştur</RadzenText>
 
 <RadzenCard Class="mb-4">
-    <div class="row mb-3">
-        <div class="col-12 col-md-12 mb-4">
-            <RadzenText TextStyle="TextStyle.Subtitle2" Class="mb-2">Başlık Tercihi</RadzenText>
-            <RadzenRadioButtonList @bind-Value="baslikSecimModu" TValue="int" Class="mb-2 d-flex flex-column flex-md-row gap-2" Change="@BaslikModuDegisti">
-                <Items>
-                    <RadzenRadioButtonListItem Text="Mevcut Başlıklardan Seç" Value="1" />
-                    <RadzenRadioButtonListItem Text="Yeni Başlık Oluştur" Value="2" />
-                </Items>
-            </RadzenRadioButtonList>
+    <RadzenText TextStyle="TextStyle.H6" Class="mb-3 text-primary">Yeni Bilgi Notu Oluştur</RadzenText>
 
-            @if (baslikSecimModu == 1)
-            {
-                <RadzenDropDown Data="@basliklar" TextProperty="Ad" ValueProperty="Id"
-                                @bind-Value="model.BaslikId" Style="width: 100%"
-                                Placeholder="Listeden bir başlık seçiniz..."
-                                AllowClear="true" AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" />
-            }
-            else
-            {
-                <RadzenTextBox @bind-Value="model.YeniBaslikAdi" Placeholder="Yeni başlık adını buraya yazınız..." Style="width: 100%" />
-            }
+    <div class="row">
+        <div class="col-12 mb-3">
+            <RadzenText TextStyle="TextStyle.Subtitle2" Class="mb-1">Başlık</RadzenText>
+            <RadzenTextBox @bind-Value="model.YeniBaslikAdi"
+                           Placeholder="Bilgi notu başlığını buraya yazınız..."
+                           Class="w-100" />
+            <RadzenRequiredValidator Component="BaslikBox" Text="Başlık zorunludur" Popup="true" />
         </div>
 
-        <div class="col-12 col-md-12">
-            <RadzenText TextStyle="TextStyle.Subtitle2" Class="mb-1">Konu (Açıklama)</RadzenText>
-            <RadzenTextArea @bind-Value="model.Konu" Rows="4" Style="width: 100%" Placeholder="İçerik..." />
+        <div class="col-12 mb-3">
+            <RadzenText TextStyle="TextStyle.Subtitle2" Class="mb-1">Konu</RadzenText>
+            <RadzenTextArea @bind-Value="model.Konu" Rows="4" Class="w-100" />
+            <RadzenRequiredValidator Component="Konu" Text="Konu zorunludur" Popup="true" />
         </div>
     </div>
+
 </RadzenCard>
 
 <RadzenCard Class="mb-4" Style="background-color: #f0fdf4; border: 1px solid #bbf7d0;">
@@ -354,28 +344,45 @@
 
     async Task Kaydet()
     {
-        bool baslikGecerli = (baslikSecimModu == 1 && model.BaslikId > 0) || (baslikSecimModu == 2 && !string.IsNullOrWhiteSpace(model.YeniBaslikAdi));
-        if (!baslikGecerli || string.IsNullOrEmpty(model.Konu))
+        // 1. Başlık Kontrolü
+        if (string.IsNullOrWhiteSpace(model.YeniBaslikAdi))
         {
-            NotificationService.Notify(NotificationSeverity.Warning, "Uyarı", "Başlık ve konu giriniz.");
+            NotificationService.Notify(NotificationSeverity.Warning, "Uyarı", "Lütfen bir başlık giriniz.");
             return;
         }
 
-        isBusy = true;
-        model.OlusturanPersonelId = UserState.CurrentUser.Id;
-
-        // --- KRİTİK NOKTA ---
-        // Sadece ekranda gördüğümüz (silinenler hariç) listeyi gönderiyoruz.
-        // Backend artık kendi kafasına göre ekleme yapmayacak.
-        model.HedefPersonelIds = secilenPersoneller.Select(p => p.Id).ToList();
+        // 2. Konu Kontrolü
+        if (string.IsNullOrWhiteSpace(model.Konu))
+        {
+            NotificationService.Notify(NotificationSeverity.Warning, "Uyarı", "Lütfen konu giriniz.");
+            return;
+        }
 
         try
         {
+            isBusy = true;
+            model.OlusturanPersonelId = UserState.CurrentUser.Id;
+
+            // --- HATA VEREN KISIM BURASIYDI, DÜZELTİLDİ ---
+            // Nesne listesinden sadece ID'leri seçip (Select) listeye çeviriyoruz.
+            if (secilenPersoneller != null && secilenPersoneller.Any())
+            {
+                model.HedefPersonelIds = secilenPersoneller.Select(p => p.Id).ToList();
+            }
+            // -----------------------------------------------
+
             await BilgiNotuService.Kaydet(model);
-            NotificationService.Notify(NotificationSeverity.Success, "Başarılı", "Bilgi notu iletildi.");
-            NavManager.NavigateTo("/bilgi-notlari");
+
+            NotificationService.Notify(NotificationSeverity.Success, "Başarılı", "Bilgi notu oluşturuldu.");
+            NavManager.NavigateTo("/bilgi-notlari/");
         }
-        catch (Exception ex) { NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message); }
-        finally { isBusy = false; }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message);
+        }
+        finally
+        {
+            isBusy = false;
+        }
     }
 }

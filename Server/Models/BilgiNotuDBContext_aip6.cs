@@ -35,7 +35,7 @@ namespace KurumsalBilgiNotu.Server.Models
         public virtual DbSet<GelismeOkunduBilgisi_aip6> GelismeOkunduBilgisis { get; set; } = null!;
         public virtual DbSet<YoneticiNotlari_aip6> YoneticiNotlaris { get; set; } = null!;
         public virtual DbSet<KurumsalBilgiNotu.Shared.Models.ArsivBelgeleri_aip6> ArsivBelgeleris { get; set; } = null!;
-
+        public virtual DbSet<BilgiNotuBilesenleri_aip6> BilgiNotuBilesenleris { get; set; } = null!;
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
@@ -48,10 +48,6 @@ namespace KurumsalBilgiNotu.Server.Models
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
-            // 1. Enum Tanımları (Zaten vardı, koruyoruz)
-            modelBuilder.HasPostgresEnum("birim_tipi", new[] { "daire_baskanligi", "mudurluk", "amirlik" })
-                .HasPostgresEnum("rol_tipi", new[] { "daire_baskani", "mudur", "mudur_yardimcisi", "amir", "memur" });
-
             // 2. Amirlikler
             modelBuilder.Entity<Amirlikler_aip6>(entity =>
             {
@@ -201,20 +197,6 @@ namespace KurumsalBilgiNotu.Server.Models
                       .HasColumnType("rol_tipi"); // PostgreSQL Enum Tipi
                                                   
                 // *************************************************************
-
-                entity.HasMany(d => d.Yetkis)
-                    .WithMany(p => p.Rols)
-                    .UsingEntity<Dictionary<string, object>>(
-                        "RolYetkileri",
-                        l => l.HasOne<Yetkiler_aip6>().WithMany().HasForeignKey("YetkiId").HasConstraintName("rol_yetkileri_yetki_id_fkey"),
-                        r => r.HasOne<Roller_aip6>().WithMany().HasForeignKey("RolId").HasConstraintName("rol_yetkileri_rol_id_fkey"),
-                        j =>
-                        {
-                            j.HasKey("RolId", "YetkiId").HasName("rol_yetkileri_pkey");
-                            j.ToTable("rol_yetkileri");
-                            j.IndexerProperty<int>("RolId").HasColumnName("rol_id");
-                            j.IndexerProperty<int>("YetkiId").HasColumnName("yetki_id");
-                        });
             });
 
             // 12. Gelişme Geçmişi (YENİ)
@@ -243,7 +225,10 @@ namespace KurumsalBilgiNotu.Server.Models
                 entity.Property(e => e.BilgiNotuId).HasColumnName("bilgi_notu_id");
                 entity.Property(e => e.OlusturanPersonelId).HasColumnName("olusturan_personel_id");
                 entity.Property(e => e.Baslik).HasColumnName("baslik").HasMaxLength(200);
-                entity.Property(e => e.IcerikHtml).HasColumnName("icerik_html");
+                
+                entity.Property(e => e.HeaderHtml).HasColumnName("header_html");
+                entity.Property(e => e.BodyHtml).HasColumnName("body_html");
+                entity.Property(e => e.FooterHtml).HasColumnName("footer_html");
 
                 // Tarih alanları için default değer ataması
                 entity.Property(e => e.OlusturulmaTarihi)
@@ -273,7 +258,11 @@ namespace KurumsalBilgiNotu.Server.Models
                 entity.ToTable("rapor_sablonlari");
                 entity.Property(e => e.Id).HasColumnName("id");
                 entity.Property(e => e.Ad).HasColumnName("ad");
-                entity.Property(e => e.IcerikHtml).HasColumnName("icerik_html");
+               
+                entity.Property(e => e.HeaderHtml).HasColumnName("header_html");
+                entity.Property(e => e.BodyHtml).HasColumnName("body_html");
+                entity.Property(e => e.FooterHtml).HasColumnName("footer_html");
+
                 entity.Property(e => e.VarsayilanMi).HasColumnName("varsayilan_mi");
                 entity.Property(e => e.OlusturanPersonelId).HasColumnName("olusturan_personel_id");
                 entity.Property(e => e.OlusturulmaTarihi).HasColumnName("olusturulma_tarihi").HasDefaultValueSql("CURRENT_TIMESTAMP");

@@ -10,11 +10,6 @@ namespace KurumsalBilgiNotu.Shared.Models
     [Index("Kod", Name = "yetkiler_kod_key", IsUnique = true)]
     public partial class Yetkiler_aip6
     {
-        public Yetkiler_aip6()
-        {
-            Rols = new HashSet<Roller_aip6>();
-        }
-
         [Key]
         [Column("id")]
         public int Id { get; set; }
@@ -25,8 +20,8 @@ namespace KurumsalBilgiNotu.Shared.Models
         [StringLength(150)]
         public string? Aciklama { get; set; }
 
-        [ForeignKey("YetkiId")]
-        [InverseProperty("Yetkis")]
-        public virtual ICollection<Roller_aip6> Rols { get; set; }
+        //[ForeignKey("YetkiId")]
+        //[InverseProperty("Yetkis")]
+        //public virtual ICollection<Roller_aip6> Rols { get; set; }
     }
 }

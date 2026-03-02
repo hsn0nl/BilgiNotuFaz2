@@ -7,7 +7,48 @@
 @inject NotificationService NotificationService
 @inject IJSRuntime JSRuntime
 
-<div class="row mb-2">
+<style>
+    /* Editör içindeki HTML'in A4 gibi görünmesini sağlayacak CSS kısıtlamaları */
+    .a4-editor-container {
+        width: 100%; /* DEĞİŞTİ: Tam genişlik */
+        max-width: 210mm; /* EKLENDİ: Bilgisayarda A4'ü geçmez */
+        margin: 0 auto;
+        background: #f8fafc;
+        box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        padding: 5mm;
+        border: 1px solid #cbd5e1;
+        box-sizing: border-box; /* EKLENDİ: Padding'in dışarı taşmasını önler */
+    }
+
+    .a4-editor-content {
+        border: 2px dashed #94a3b8;
+        padding: 5mm;
+        background: white;
+        box-sizing: border-box; /* EKLENDİ */
+    }
+
+    /* MOBİL GÖRÜNÜM İÇİN EKLENDİ */
+    @@media (max-width: 768px) {
+        .a4-editor-container
+
+    {
+        padding: 2mm;
+    }
+
+    .a4-editor-content {
+        padding: 2mm;
+        border-width: 1px;
+    }
+    /* Editörlerin araç çubuklarının (toolbar) taşmasını önler */
+    .rz-html-editor {
+        max-width: 100% !important;
+        overflow-x: hidden;
+    }
+
+    }
+</style>
+
+<div class="row mb-3">
     <div class="col-md-8">
         <RadzenText TextStyle="TextStyle.Subtitle2">Şablon Adı</RadzenText>
         <RadzenTextBox @bind-Value="Model.Ad" Placeholder="Örn: Resmi Yazı Şablonu" Style="width: 100%" />
@@ -18,61 +59,81 @@
     </div>
 </div>
 
-<RadzenHtmlEditor @ref="editor" @bind-Value="Model.IcerikHtml" style="height: calc(100vh - 250px);" UploadUrl="upload/image" Execute="@OnExecute">
+<div class="a4-editor-container">
+    <div class="a4-editor-content">
+        <div class="row">
+    <div class="col-12 mb-3">
+        <div class="p-2 rounded-top" style="background-color: #eff6ff; border: 1px solid #bfdbfe; border-bottom: none;">
+            <RadzenText TextStyle="TextStyle.Subtitle2" Class="m-0 fw-bold" Style="color: #1d4ed8;">1. ÜST BİLGİ (HEADER) - Logo ve Başlık Alanı</RadzenText>
+        </div>
+        <RadzenHtmlEditor @ref="editorHeader" @bind-Value="Model.HeaderHtml" style="height: 180px; border: 1px solid #bfdbfe;"
+                          UploadUrl="upload/image" Execute="@OnExecuteHeader">
+            <RadzenHtmlEditorUndo /> <RadzenHtmlEditorRedo /> <RadzenHtmlEditorSeparator />
+            <RadzenHtmlEditorBold /> <RadzenHtmlEditorItalic /> <RadzenHtmlEditorUnderline /> <RadzenHtmlEditorSeparator />
+            <RadzenHtmlEditorAlignLeft /> <RadzenHtmlEditorAlignCenter /> <RadzenHtmlEditorAlignRight /> <RadzenHtmlEditorSeparator />
+            <RadzenHtmlEditorCustomTool CommandName="OzelResimEkle" Icon="add_photo_alternate" Title="Resim/Logo Yükle" />
+            <RadzenHtmlEditorCustomTool CommandName="TabloEkle" Icon="grid_on" Title="Tablo Ekle" />
+            <RadzenHtmlEditorSource />
+        </RadzenHtmlEditor>
+    </div>
 
-    <RadzenHtmlEditorUndo />
-    <RadzenHtmlEditorRedo />
-    <RadzenHtmlEditorSeparator />
+    <div class="col-12 mb-3">
+        <div class="p-2 rounded-top" style="background-color: #f0fdf4; border: 1px solid #bbf7d0; border-bottom: none;">
+            <RadzenText TextStyle="TextStyle.Subtitle2" Class="m-0 fw-bold" Style="color: #15803d;">2. ANA İÇERİK (BODY) - Dinamik Metinler</RadzenText>
+        </div>
+        <RadzenHtmlEditor @ref="editorBody" @bind-Value="Model.BodyHtml" style="height: 350px; border: 1px solid #bbf7d0;"
+                          UploadUrl="upload/image" Execute="@OnExecuteBody">
+            <RadzenHtmlEditorUndo /> <RadzenHtmlEditorRedo /> <RadzenHtmlEditorSeparator />
+            <RadzenHtmlEditorFontName /> <RadzenHtmlEditorFontSize /> <RadzenHtmlEditorFormatBlock /> <RadzenHtmlEditorSeparator />
+            <RadzenHtmlEditorBold /> <RadzenHtmlEditorItalic /> <RadzenHtmlEditorUnderline /> <RadzenHtmlEditorSeparator />
+            <RadzenHtmlEditorColor /> <RadzenHtmlEditorBackground /> <RadzenHtmlEditorSeparator />
+            <RadzenHtmlEditorAlignLeft /> <RadzenHtmlEditorAlignCenter /> <RadzenHtmlEditorAlignRight /> <RadzenHtmlEditorJustify /> <RadzenHtmlEditorSeparator />
+            <RadzenHtmlEditorUnorderedList /> <RadzenHtmlEditorOrderedList /> <RadzenHtmlEditorSeparator />
+            <RadzenHtmlEditorLink /> <RadzenHtmlEditorUnlink /> <RadzenHtmlEditorSeparator />
+            <RadzenHtmlEditorCustomTool CommandName="OzelResimEkle" Icon="add_photo_alternate" Title="Resim Yükle" />
+            <RadzenHtmlEditorCustomTool CommandName="TabloEkle" Icon="grid_on" Title="Tablo Ekle" />
+            <RadzenHtmlEditorSource />
+        </RadzenHtmlEditor>
+    </div>
 
-    <RadzenHtmlEditorFontName />
-    <RadzenHtmlEditorFontSize />
-    <RadzenHtmlEditorFormatBlock />
-    <RadzenHtmlEditorSeparator />
+    <div class="col-12 mb-3">
+        <div class="p-2 rounded-top" style="background-color: #fefce8; border: 1px solid #fef08a; border-bottom: none;">
+            <RadzenText TextStyle="TextStyle.Subtitle2" Class="m-0 fw-bold" Style="color: #a16207;">3. ALT BİLGİ (FOOTER) - Adres ve İletişim</RadzenText>
+        </div>
+        <RadzenHtmlEditor @ref="editorFooter" @bind-Value="Model.FooterHtml" style="height: 150px; border: 1px solid #fef08a;"
+                          UploadUrl="upload/image" Execute="@OnExecuteFooter">
+            <RadzenHtmlEditorUndo /> <RadzenHtmlEditorRedo /> <RadzenHtmlEditorSeparator />
+            <RadzenHtmlEditorBold /> <RadzenHtmlEditorItalic /> <RadzenHtmlEditorUnderline /> <RadzenHtmlEditorSeparator />
+            <RadzenHtmlEditorAlignLeft /> <RadzenHtmlEditorAlignCenter /> <RadzenHtmlEditorAlignRight /> <RadzenHtmlEditorSeparator />
+            <RadzenHtmlEditorCustomTool CommandName="OzelResimEkle" Icon="add_photo_alternate" Title="Resim/Logo Yükle" />
+            <RadzenHtmlEditorSource />
+        </RadzenHtmlEditor>
+    </div>
+        </div>
+    </div>
+</div>
 
-    <RadzenHtmlEditorBold />
-    <RadzenHtmlEditorItalic />
-    <RadzenHtmlEditorUnderline />
-    <RadzenHtmlEditorStrikeThrough />
-    <RadzenHtmlEditorSeparator />
-
-    <RadzenHtmlEditorColor />
-    <RadzenHtmlEditorBackground />
-    <RadzenHtmlEditorRemoveFormat />
-    <RadzenHtmlEditorSeparator />
-
-    <RadzenHtmlEditorAlignLeft />
-    <RadzenHtmlEditorAlignCenter />
-    <RadzenHtmlEditorAlignRight />
-    <RadzenHtmlEditorJustify />
-    <RadzenHtmlEditorSeparator />
-
-    <RadzenHtmlEditorUnorderedList />
-    <RadzenHtmlEditorOrderedList />
-    <RadzenHtmlEditorIndent />
-    <RadzenHtmlEditorOutdent />
-    <RadzenHtmlEditorSeparator />
-
-    <RadzenHtmlEditorLink />
-    <RadzenHtmlEditorUnlink />
-    <RadzenHtmlEditorSeparator />
-
-    <RadzenHtmlEditorCustomTool CommandName="OzelResimEkle" Icon="add_photo_alternate" Title="Resim/Logo Yükle" />
-    <RadzenHtmlEditorCustomTool CommandName="TabloEkle" Icon="grid_on" Title="Tablo Ekle" />
-
-    <RadzenHtmlEditorSource />
-
-</RadzenHtmlEditor>
-
-<div class="text-end mt-3">
+<div class="text-end mt-2">
     <RadzenButton Text="İptal" ButtonStyle="ButtonStyle.Light" Click="@(() => DialogService.Close(false))" Class="me-2" />
     <RadzenButton Text="Kaydet" Icon="save" ButtonStyle="ButtonStyle.Success" Click="@Kaydet" />
 </div>
 
 @code {
-    RadzenHtmlEditor? editor;
+    RadzenHtmlEditor? editorHeader;
+    RadzenHtmlEditor? editorBody;
+    RadzenHtmlEditor? editorFooter;
+    RadzenHtmlEditor? activeEditor;
+
     [Parameter] public RaporSablonDto_aip6 Model { get; set; } = new();
 
-    // *** GÜVENLİK YAMASI: JS Kodlarını Zorla Yükle ***
+    protected override async Task OnInitializedAsync()
+    {
+        // Null değerleri string.empty'e çevir (Güvenlik için)
+        Model.HeaderHtml ??= "";
+        Model.BodyHtml ??= "";
+        Model.FooterHtml ??= "";
+    }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
@@ -91,84 +152,58 @@
                             sel.addRange(this.savedRange);
                         }
                     }
-                };
-                window.getImageDimensions = (contentBase64) => {
-                    return new Promise((resolve) => {
-                        var img = new Image();
-                        img.onload = () => { resolve({ width: img.naturalWidth, height: img.naturalHeight }); };
-                        img.src = contentBase64;
-                    });
-                };
-            ";
-
-            try
-            {
-                await JSRuntime.InvokeVoidAsync("eval", scriptKodu);
-            }
-            catch { }
+                };";
+            try { await JSRuntime.InvokeVoidAsync("eval", scriptKodu); } catch { }
         }
     }
 
-    async Task OnExecute(HtmlEditorExecuteEventArgs args)
+    // Beyaz ekran hatasını önleyen, lambda yerine ayrılmış metotlar:
+    async Task OnExecuteHeader(HtmlEditorExecuteEventArgs args) => await HandleExecute(args, editorHeader);
+    async Task OnExecuteBody(HtmlEditorExecuteEventArgs args) => await HandleExecute(args, editorBody);
+    async Task OnExecuteFooter(HtmlEditorExecuteEventArgs args) => await HandleExecute(args, editorFooter);
+
+    async Task HandleExecute(HtmlEditorExecuteEventArgs args, RadzenHtmlEditor? editor)
     {
-        // JS Hata Koruması
+        activeEditor = editor;
         try { await JSRuntime.InvokeVoidAsync("editorHelpers.saveSelection"); } catch { }
 
-        if (args.CommandName == "OzelResimEkle")
-        {
-            await ResimEkleDialogAc();
-        }
-        else if (args.CommandName == "TabloEkle")
-        {
-            await TabloEkleDialogAc();
-        }
+        if (args.CommandName == "OzelResimEkle") await ResimEkleDialogAc();
+        else if (args.CommandName == "TabloEkle") await TabloEkleDialogAc();
     }
 
     async Task ResimEkleDialogAc()
     {
-        var sonuc = await DialogService.OpenAsync<ResimUploadDialog>("Resim Yükle", null,
-            new DialogOptions() { Width = "500px", Height = "auto" });
-
+        var sonuc = await DialogService.OpenAsync<ResimUploadDialog>("Resim Yükle", null, new DialogOptions() { Width = "500px", Height = "auto" });
         if (sonuc != null)
         {
             try { await JSRuntime.InvokeVoidAsync("editorHelpers.restoreSelection"); } catch { }
-
-            if (editor != null)
-                await editor.ExecuteCommandAsync(HtmlEditorCommands.InsertHtml, sonuc.ToString());
+            if (activeEditor != null) await activeEditor.ExecuteCommandAsync(HtmlEditorCommands.InsertHtml, sonuc.ToString());
         }
     }
 
     async Task TabloEkleDialogAc()
     {
-        var sonuc = await DialogService.OpenAsync<TabloEkleDialog>("Tablo Oluştur", null,
-            new DialogOptions() { Width = "400px", Height = "auto" });
-
+        var sonuc = await DialogService.OpenAsync<TabloEkleDialog>("Tablo Oluştur", null, new DialogOptions() { Width = "400px", Height = "auto" });
         if (sonuc != null)
         {
             try { await JSRuntime.InvokeVoidAsync("editorHelpers.restoreSelection"); } catch { }
-
-            if (editor != null)
-                await editor.ExecuteCommandAsync(HtmlEditorCommands.InsertHtml, sonuc.ToString());
+            if (activeEditor != null) await activeEditor.ExecuteCommandAsync(HtmlEditorCommands.InsertHtml, sonuc.ToString());
         }
     }
 
     async Task Kaydet()
     {
-        if (string.IsNullOrEmpty(Model.Ad))
+        if (string.IsNullOrWhiteSpace(Model.Ad))
         {
             NotificationService.Notify(NotificationSeverity.Warning, "Uyarı", "Lütfen şablon adını giriniz.");
             return;
         }
-
         try
         {
             await SablonService.Kaydet(Model);
             NotificationService.Notify(NotificationSeverity.Success, "Başarılı", "Şablon kaydedildi.");
             DialogService.Close(true);
         }
-        catch (Exception ex)
-        {
-            NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message);
-        }
+        catch (Exception ex) { NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message); }
     }
 }

@@ -1,5 +1,6 @@
-﻿using System.Net.Http.Json;
+﻿using KurumsalBilgiNotu.Shared.DTOs;
 using KurumsalBilgiNotu.Shared.Models; // Shared referansı sayesinde Personel'i tanır
+using System.Net.Http.Json;
 
 namespace KurumsalBilgiNotu.Client.Services
 {
@@ -25,7 +26,7 @@ namespace KurumsalBilgiNotu.Client.Services
         }
 
         // Kullanıcı değiştirildiğinde çalışır
-        public async Task SwitchUser(int userId)
+        /*public async Task SwitchUser(int userId)
         {
             // Backend'den FULL hiyerarşi ile çekiyoruz
             var user = await _http.GetFromJsonAsync<Personel_aip6>($"api/auth/login/{userId}");
@@ -34,6 +35,39 @@ namespace KurumsalBilgiNotu.Client.Services
             {
                 CurrentUser = user;
                 NotifyStateChanged();
+            }
+        }*/
+
+        // Kullanıcı değiştirildiğinde çalışır
+        public async Task SwitchUser(int userId)
+        {
+            try
+            {
+                // 1. ID'yi kutuya (DTO) koyuyoruz
+                var request = new IdRequest_aip6 { Id = userId };
+
+                // 2. Server'a POST olarak JSON formatında gönderiyoruz
+                var response = await _http.PostAsJsonAsync("api/auth/login", request);
+
+                if (response.IsSuccessStatusCode)
+                {
+                    // 3. Gelen cevabı (Personel nesnesini) okuyoruz
+                    var user = await response.Content.ReadFromJsonAsync<Personel_aip6>();
+
+                    if (user != null)
+                    {
+                        CurrentUser = user;
+                        NotifyStateChanged();
+                    }
+                }
+                else
+                {
+                    Console.WriteLine("Kullanıcı değiştirme hatası: " + response.StatusCode);
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Hata: " + ex.Message);
             }
         }
 

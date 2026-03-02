@@ -43,5 +43,12 @@ namespace KurumsalBilgiNotu.Server.Controllers
 
             return Ok(sonuc);
         }
+
+        [HttpGet("arsiv-belge-sayisi")]
+        public async Task<IActionResult> GetArsivBelgeSayisi()
+        {
+            var count = await _arsivService.GetArsivBelgeSayisiAsync();
+            return Ok(count);
+        }
     }
 }

@@ -1,164 +1,123 @@
-﻿@* @page "/bilgi-notu/taslak-goruntule/{TaslakId:int}" *@
-@layout KurumsalBilgiNotu.Client.Shared.PrintLayout
-@using KurumsalBilgiNotu.Shared.DTOs
-@using KurumsalBilgiNotu.Client.Services
-@inject BilgiNotuClientService BilgiNotuService
-@inject IJSRuntime JSRuntime
+﻿@using Radzen
+@using Radzen.Blazor
+@using System.IO
+@inject DialogService DialogService
+@inject NotificationService NotificationService
 
-<style>
-    /* 1. EKRAN MODU (ÖNİZLEME) */
-    body, html {
-        margin: 0;
-        padding: 0;
-        background-color: #525659;
-        font-family: 'Times New Roman', Times, serif;
-        height: 100%;
-        overflow-x: hidden;
-    }
+<div class="row">
+    <div class="col-md-12">
+        <RadzenCard class="my-3 p-4">
+            <div class="d-flex flex-column align-items-center gap-3">
 
-    /* Buton Tasarımı - ÜSTTE, ORTADA, YÜZEN */
-    .print-btn-top {
-        position: fixed;
-        top: 20px;
-        left: 50%;
-        transform: translateX(-50%);
-        z-index: 10000;
-        background-color: #0d3c61;
-        color: white;
-        padding: 10px 25px;
-        border-radius: 4px;
-        box-shadow: 0 4px 10px rgba(0,0,0,0.3);
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        cursor: pointer;
-        border: 1px solid rgba(255,255,255,0.2);
-        font-family: sans-serif;
-        font-weight: bold;
-        font-size: 14px;
-        transition: transform 0.2s;
-    }
+                <RadzenIcon Icon="cloud_upload" Style="font-size: 4rem; color: var(--rz-primary);" />
+                <RadzenText TextStyle="TextStyle.Subtitle1">Bilgisayarınızdan bir resim dosyası seçin.</RadzenText>
 
-        .print-btn-top:hover {
-            transform: translateX(-50%) translateY(-2px);
-            background-color: #0a2e4d;
-        }
+                <div class="mb-3 w-100 text-center">
+                    <InputFile OnChange="@OnInputFileChange" class="form-control form-control-lg" accept="image/png, image/jpeg, image/gif" />
+                </div>
 
-    /* Kağıt Görünümü (Ekranda) */
-    .screen-wrapper {
-        background-color: white;
-        width: 210mm;
-        min-height: 297mm;
-        margin: 80px auto 50px auto;
-        box-shadow: 0 0 20px rgba(0,0,0,0.5);
-        padding: 0;
-        position: relative;
-    }
+                @if (selectedFile != null)
+                {
+                    <div class="alert alert-info w-100 d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong>Seçilen Dosya:</strong> @selectedFile.Name
+                            <br />
+                            <small class="text-muted">Boyut: @(selectedFile.Size / 1024) KB</small>
+                        </div>
+                        <RadzenIcon Icon="check_circle" Style="color: green; font-size: 1.5rem;" />
+                    </div>
+                }
 
-    /* 2. YAZDIRMA MODU (PRINT) - DÜZELTİLMİŞ */
-    @@media print {
-        /* A4 Sayfa Ayarları */
-        @@page {
-            size: A4 portrait;
-            margin: 10mm;
-        }
+                @if (isUploading)
+                {
+                    <div class="w-100 text-center mt-2">
+                        <RadzenProgressBarCircular Mode="ProgressBarMode.Indeterminate" Size="ProgressBarCircularSize.Medium" />
+                        <p class="mt-2 text-muted">Resim işleniyor, lütfen bekleyin...</p>
+                    </div>
+                }
 
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body, html {
-            background-color: white !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            width: 210mm !important;
-            height: 297mm !important;
-            overflow: hidden !important;
-        }
-        /* Scrollbar Gizle */
-        ::-webkit-scrollbar {
-            display: none;
-        }
-
-        .screen-wrapper {
-            margin: 0 !important;
-            padding: 0 !important;
-            border: none !important;
-            box-shadow: none !important;
-            width: 100% !important;
-            height: 100% !important;
-            box-sizing: border-box !important;
-            page-break-after: auto;
-            min-height: auto !important;
-            background: white !important;
-        }
-            /* İçerik Container - BORDER'A DOKUNMA */
-            .screen-wrapper > * {
-                margin: 0 !important;
-                padding: 0 !important;
-                box-sizing: border-box !important;
-                /* border: none KALDIRILDI - çerçeveleri koru */
-            }
-        /* Butonu Gizle */
-        .print-btn-top {
-            display: none !important;
-        }
-        /* Renkleri Koru */
-        * {
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-            color-adjust: exact !important;
-        }
-        /* Tablo Başlık Tekrarı */
-        thead {
-            display: table-header-group;
-        }
-
-        tfoot {
-            display: none;
-        }
-        /* Sayfa Bölünme Kontrolü */
-        table, figure, img {
-            page-break-inside: avoid;
-        }
-
-        h1, h2, h3, h4, h5, h6 {
-            page-break-after: avoid;
-        }
-    }
-
-    img {
-        max-width: 100%;
-    }
-</style>
-
-<div class="print-btn-top" onclick="window.print()">
-    <i class="material-icons">print</i>
-    YAZDIR / PDF
+            </div>
+        </RadzenCard>
+    </div>
 </div>
 
-<div class="screen-wrapper">
-    @if (taslak != null)
-    {
-        @((MarkupString)taslak.IcerikHtml)
-    }
-    else
-    {
-        <div class="text-center p-5 text-muted" style="padding-top: 150px;">
-            <div class="spinner-border text-primary" role="status"></div>
-            <p class="mt-3">Belge hazırlanıyor...</p>
-        </div>
-    }
+<div class="row mt-3">
+    <div class="col-12 text-end">
+        <RadzenButton Text="İptal" ButtonStyle="ButtonStyle.Light" Click="@(() => DialogService.Close(null))" Class="me-2" Disabled="@isUploading" />
+        <RadzenButton Text="Yükle ve Ekle" Icon="add_a_photo" ButtonStyle="ButtonStyle.Success" Click="@UploadFile" Disabled="@(selectedFile == null || isUploading)" />
+    </div>
 </div>
 
 @code {
-    [Parameter] public int TaslakId { get; set; }
-    RaporTaslakDto_aip6? taslak;
+    IBrowserFile? selectedFile;
+    bool isUploading = false;
+    long maxFileSize = 1024 * 1024 * 5; // Maksimum 5MB
 
-    protected override async Task OnInitializedAsync()
+    // Dosya seçildiğinde tetiklenir
+    void OnInputFileChange(InputFileChangeEventArgs e)
     {
-        try { taslak = await BilgiNotuService.GetTaslakById(TaslakId); } catch { }
+        try
+        {
+            var file = e.File;
+            // Sadece resim dosyalarına izin ver
+            if (!file.ContentType.StartsWith("image/"))
+            {
+                NotificationService.Notify(NotificationSeverity.Error, "Hata", "Lütfen sadece resim dosyası (PNG, JPG, GIF) seçiniz.");
+                selectedFile = null;
+                return;
+            }
+            // Boyut kontrolü
+            if (file.Size > maxFileSize)
+            {
+                NotificationService.Notify(NotificationSeverity.Warning, "Uyarı", $"Dosya boyutu çok büyük. Maksimum {maxFileSize / 1024 / 1024}MB yükleyebilirsiniz.");
+                selectedFile = null;
+                return;
+            }
+
+            // Dosya geçerliyse değişkene ata
+            selectedFile = file;
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(NotificationSeverity.Error, "Hata", $"Dosya seçilirken hata oluştu: {ex.Message}");
+        }
+    }
+
+    // "Yükle" butonuna basılınca tetiklenir
+    async Task UploadFile()
+    {
+        if (selectedFile == null) return;
+
+        isUploading = true;
+        StateHasChanged(); // UI'ı güncelle (Spinner görünsün)
+
+        try
+        {
+            // 1. Dosyayı belleğe oku
+            using var stream = new MemoryStream();
+            await selectedFile.OpenReadStream(maxFileSize).CopyToAsync(stream);
+
+            // 2. Base64 formatına çevir (HTML içinde göstermek için standart yöntem)
+            var base64Data = Convert.ToBase64String(stream.ToArray());
+            var imgDataUrl = $"data:{selectedFile.ContentType};base64,{base64Data}";
+
+            // 3. HTML <img> etiketini oluştur
+            // style='max-width:100%' ekleyerek resmin editörden taşmasını engelliyoruz.
+            string imgTag = $"<img src='{imgDataUrl}' alt='{selectedFile.Name}' style='max-width:100%; height:auto; margin: 10px 0;' />";
+
+            NotificationService.Notify(NotificationSeverity.Success, "Başarılı", "Resim editöre eklendi.");
+
+            // 4. Oluşan HTML'i ana sayfaya geri gönder ve pencereyi kapat
+            DialogService.Close(imgTag);
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(NotificationSeverity.Error, "Yükleme Hatası", ex.Message);
+        }
+        finally
+        {
+            isUploading = false;
+            StateHasChanged();
+        }
     }
 }

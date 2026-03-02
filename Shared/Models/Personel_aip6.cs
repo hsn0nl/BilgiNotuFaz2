@@ -77,6 +77,10 @@ namespace KurumsalBilgiNotu.Shared.Models
         [InverseProperty("AmirPersonel")]
         public virtual Amirlikler_aip6? YonettigiAmirlik { get; set; }
 
+
+        [InverseProperty("Personel")]
+        // BU SATIRI EKLE: Personelin yetki tablosuyla bağlantısı
+        public virtual ICollection<PersonelYetkileri_aip6> PersonelYetkileri { get; set; }
         [NotMapped] // Veritabanında böyle bir kolon yok, biz dolduracağız
         public List<string> YetkiKodlari { get; set; } = new List<string>();
 

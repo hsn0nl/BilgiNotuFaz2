@@ -8,65 +8,48 @@ namespace KurumsalBilgiNotu.Server.Services
     public class SablonService
     {
         private readonly BilgiNotuDBContext_aip6 _context;
+        public SablonService(BilgiNotuDBContext_aip6 context) { _context = context; }
 
-        public SablonService(BilgiNotuDBContext_aip6 context)
-        {
-            _context = context;
-        }
-
-        // 1. Şablonları Listele (Varsayılanlar + Benim Oluşturduklarım)
         public async Task<List<RaporSablonDto_aip6>> GetSablonlarAsync(int personelId)
         {
             return await _context.RaporSablonlaris
                 .Where(x => x.VarsayilanMi == true || x.OlusturanPersonelId == personelId)
-                .OrderByDescending(x => x.VarsayilanMi) // Önce sistem şablonları gelsin
+                .OrderByDescending(x => x.VarsayilanMi)
                 .ThenBy(x => x.Ad)
                 .Select(x => new RaporSablonDto_aip6
                 {
                     Id = x.Id,
                     Ad = x.Ad,
-                    IcerikHtml = x.IcerikHtml,
                     VarsayilanMi = x.VarsayilanMi,
-                    OlusturanPersonelId = x.OlusturanPersonelId
-                })
-                .ToListAsync();
+                    OlusturanPersonelId = x.OlusturanPersonelId,
+                    HeaderHtml = x.HeaderHtml,
+                    BodyHtml = x.BodyHtml,
+                    FooterHtml = x.FooterHtml // DEĞİŞTİ
+                }).ToListAsync();
         }
 
-        // 2. Şablon Kaydet / Güncelle
         public async Task KaydetAsync(RaporSablonDto_aip6 model)
         {
             RaporSablonlari_aip6? entity = null;
-            if (model.Id > 0)
-            {
-                entity = await _context.RaporSablonlaris.FindAsync(model.Id);
-            }
-
-            if (entity == null)
-            {
-                entity = new RaporSablonlari_aip6();
-                _context.RaporSablonlaris.Add(entity);
-            }
+            if (model.Id > 0) entity = await _context.RaporSablonlaris.FindAsync(model.Id);
+            if (entity == null) { entity = new RaporSablonlari_aip6(); _context.RaporSablonlaris.Add(entity); }
 
             entity.Ad = model.Ad;
-            entity.IcerikHtml = model.IcerikHtml;
             entity.VarsayilanMi = model.VarsayilanMi;
             entity.OlusturanPersonelId = model.OlusturanPersonelId;
-
+            entity.HeaderHtml = model.HeaderHtml; // DEĞİŞTİ
+            entity.BodyHtml = model.BodyHtml;     // DEĞİŞTİ
+            entity.FooterHtml = model.FooterHtml; // DEĞİŞTİ
             await _context.SaveChangesAsync();
         }
 
-        // 3. Şablon Sil
         public async Task SilAsync(int id)
         {
             var entity = await _context.RaporSablonlaris.FindAsync(id);
-            if (entity != null)
-            {
-                _context.RaporSablonlaris.Remove(entity);
-                await _context.SaveChangesAsync();
-            }
+            if (entity != null) { _context.RaporSablonlaris.Remove(entity); await _context.SaveChangesAsync(); }
         }
 
-        // 4. ŞABLON MERGE MOTORU (En Kritik Kısım)
+        /*/ 4. ŞABLON MERGE MOTORU (En Kritik Kısım)
         // Verilen şablonun içindeki {{KODLARI}} gerçek verilerle değiştirir.
         public string SablonuBirlestir(string sablonHtml, BilgiNotuDetayDto_aip6 detay, List<int> seciliGelismeIds)
         {
@@ -91,6 +74,6 @@ namespace KurumsalBilgiNotu.Server.Services
                 .Replace("{{GELISMELER}}", sbGelismeler.ToString());
 
             return sonuc;
-        }
+        }*/
     }
 }

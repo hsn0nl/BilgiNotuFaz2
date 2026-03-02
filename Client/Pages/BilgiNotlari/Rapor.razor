@@ -16,115 +16,84 @@
         padding: 0;
     }
 
+    * { box-sizing: border-box !important; }
+
+    /* A4 Sayfa Ana Kutusu */
+    .a4-page {
+        width: 210mm;
+        min-height: 297mm;
+        background: white;
+        margin: 20px auto;
+        padding: 5mm; /* Dış beyaz boşluk (margin niyetine padding) */
+        box-shadow: 0 0 15px rgba(0,0,0,0.5);
+    }
+
+    /* MAVİ ÇERÇEVE KUTUSU */
+    .page-content-wrapper {
+        border: 3px double #104a8e;
+        width: 100%; /* Tam 200mm (210-10) olacak */
+        min-height: 287mm; /* Tam 297-10 olacak */
+        padding: 5mm; /* İç kenar boşluğu */
+        position: relative; /* İçindeki absolute nesneler buna göre hizalanır */
+    }
+
     /* ------------------------------------------------ */
     /* 2. YAZICI AYARLARI (KRİTİK KISIM) */
     /* ------------------------------------------------ */
     @@media print {
-        /* Tarayıcının kendi header/footer/tarih yazılarını ve boşluklarını siler */
-        @@page{ 
-            size: A4; 
-            margin: 0; /* KENAR BOŞLUĞUNU SIFIRLA */
-        }
-        
-        body { 
-            background-color: white !important; 
-            margin: 0 !important; 
-            padding: 0 !important;
-            -webkit-print-color-adjust: exact !important; 
-            print-color-adjust: exact !important; 
-        }
-
-        /* Ekranda görünen butonları gizle */
+        @@page { size: A4 portrait; margin: 0; }
+        body { background-color: white !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
         .no-print { display: none !important; }
-
-        /* A4 Sayfasını yazıcıda tam kağıda oturt */
-        .a4-page {
-            width: 210mm;
-            height: 296mm; /* 297mm yerine 1mm tolerans */
-            margin: 0 !important;
-            padding: 0 !important;
-            box-shadow: none !important;
-            border: none !important;
-            page-break-after: always;
-            position: relative;
-            background: white;
-        }
+        .a4-page { margin: 0; padding: 5mm; box-shadow: none; border: none; page-break-after: always; width: 100%; }
+        .page-content-wrapper { min-height: 287mm; } /* Sabit yükseklik korunsun */
     }
 
     /* ------------------------------------------------ */
-    /* 3. EKRAN ÖNİZLEME AYARLARI */
+    /* 3. TASARIM DETAYLARI */
     /* ------------------------------------------------ */
-    /* Sadece ekranda gölgeli ve ortalı dursun */
-    @@media screen {
-        .a4-page {
-            width: 210mm;
-            height: 297mm;
-            background: white;
-            margin: 20px auto;
-            box-shadow: 0 0 15px rgba(0,0,0,0.5);
-            position: relative;
-            box-sizing: border-box;
-        }
-    }
-
-    /* ------------------------------------------------ */
-    /* 4. TASARIM DETAYLARI */
-    /* ------------------------------------------------ */
-
-    /* MAVİ ÇERÇEVE KUTUSU */
-    .page-content-wrapper {
-        /* Sayfanın tam ortasına yerleştir */
-        position: absolute;
-        top: 5mm;  /* Kağıdın tepesinden 5mm boşluk bırak (Yazıcı kesmesin diye) */
-        left: 5mm; /* Soldan 5mm */
-        right: 5mm; /* Sağdan 5mm */
-        bottom: 5mm; /* Alttan 5mm */
-        
-        /* Çerçeve Özellikleri */
-        border: 3px double #104a8e; /* Çift Çizgi */
-        padding: 5mm; /* Yazıların çerçeveye yapışmaması için */
-        box-sizing: border-box;
-    }
 
     /* Tablo */
     .header-table { 
-        width: 100%; 
-        border-collapse: collapse; 
+        width: 100% !important; 
+        max-width: 100% !important;
+        border-collapse: collapse !important; 
         margin-bottom: 25px;
-        border: 2px solid #104a8e; /* Tablonun kendi çerçevesi */
+        border: 2px solid #104a8e;
+        table-layout: fixed !important;
     }
 
     .header-table th, .header-table td { 
-        border: 1px solid white; 
+        border: 1px solid #104a8e; 
         padding: 6px 10px; 
-        color: white; 
+        word-wrap: break-word;
+        overflow-wrap: break-word;
     }
     
     .header-title { 
         background-color: #104a8e !important; 
+        color: white !important;
         text-align: center; 
         font-weight: bold; 
         font-size: 16pt; 
         padding: 10px; 
-        border-bottom: 2px solid white; 
-        -webkit-print-color-adjust: exact !important;
+        border-bottom: 2px solid white !important; 
     }
     
     .header-label { 
         background-color: #104a8e !important;
         font-weight: bold; 
-        width: 15%; 
+        width: 20% !important; /* Biraz genişlettik kırılmasın diye */
         text-transform: uppercase; 
         font-size: 11pt; 
+        color: white !important;
         border-right: 2px solid white !important; 
-        -webkit-print-color-adjust: exact !important;
     }
     
     .header-value { 
-        background-color: #104a8e !important;
+        background-color: white !important;
+        color: black !important;
         font-size: 11pt;
-        width: 85%;
-        -webkit-print-color-adjust: exact !important;
+        width: 80% !important;
     }
 
     .content-area { 
@@ -139,27 +108,26 @@
     /* Footer Şeridi */
     .footer-bar {
         position: absolute;
-        bottom: 0; /* Wrapper'ın en altına yapış */
-        left: 0;
-        width: 100%;
+        bottom: 0px; /* Alttaki mavi sınırın hemen üstüne */
+        left: 0px;   /* Sol mavi sınırdan başlar */
+        right: 0px;  /* Sağ mavi sınıra dayanır */
         height: 35px;
         background-color: #104a8e !important;
         display: flex;
         align-items: center;
         justify-content: center;
-        color: white;
+        color: white !important;
         font-weight: bold;
         font-size: 11pt;
         letter-spacing: 1px;
-        -webkit-print-color-adjust: exact !important;
         z-index: 10;
     }
 
     .footer-logo-left {
         position: absolute;
-        bottom: 0;
-        left: 0;
-        height: 55px;
+        bottom: 0px;
+        left: 5px;
+        height: 45px;
         z-index: 20;
         background: white;
         padding-right: 5px;
@@ -167,9 +135,9 @@
 
     .footer-logo-right {
         position: absolute;
-        bottom: 0;
-        right: 0;
-        height: 70px;
+        bottom: 5px; /* Biraz yukarıda dursun şeritle hizalanır */
+        right: 5px;
+        height: 45px;
         z-index: 20;
     }
 </style>
@@ -219,13 +187,13 @@
                 }
             </div>
 
-            <img src="images/ibb-logo-sol.png" class="footer-logo-left" onerror="this.style.display='none'" />
+            <img src="image/ibb-logo.png" class="footer-logo-left" onerror="this.style.display='none'" />
 
             <div class="footer-bar">
                 İSTANBUL BÜYÜKŞEHİR BELEDİYESİ
             </div>
 
-            <img src="images/ibb-logo-sag.png" class="footer-logo-right" onerror="this.style.display='none'" />
+            <img src="image/ibb-kalp-logo.png" class="footer-logo-right" onerror="this.style.display='none'" />
 
         </div>
     </div>

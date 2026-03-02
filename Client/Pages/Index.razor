@@ -6,6 +6,7 @@
 @inject NavigationManager NavManager
 @inject NotificationService NotificationService
 @implements IDisposable
+
 <style>
     /* Header Gradient */
     .dashboard-header {
@@ -147,10 +148,10 @@ else
             <RadzenCard Class="stat-card-container p-3" Style="border-left: 5px solid #f97316; background: #fff7ed;">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
-                        <RadzenText TextStyle="TextStyle.DisplayH4" Class="m-0" Style="color: #c2410c; font-weight:800;">@totalPersonel</RadzenText>
-                        <RadzenText TextStyle="TextStyle.Body2" Style="color: #ea580c; font-weight:600;">Kayıtlı Personel</RadzenText>
+                        <RadzenText TextStyle="TextStyle.DisplayH4" Class="m-0" Style="color: #c2410c; font-weight:800;">@tamamlananNotlar</RadzenText>
+                        <RadzenText TextStyle="TextStyle.Body2" Style="color: #ea580c; font-weight:600;">Tamamlanan</RadzenText>
                     </div>
-                    <RadzenIcon Icon="people" Style="font-size: 3rem; color: #f97316; opacity: 0.4;" />
+                    <RadzenIcon Icon="drive_folder_upload" Style="font-size: 3rem; color: #f97316; opacity: 0.4;" />
                 </div>
             </RadzenCard>
         </div>
@@ -159,8 +160,8 @@ else
             <RadzenCard Class="stat-card-container p-3" Style="border-left: 5px solid #ec4899; background: #fce7f3;">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
-                        <RadzenText TextStyle="TextStyle.DisplayH4" Class="m-0" Style="color: #be185d; font-weight:800;">@tamamlananNotlar</RadzenText>
-                        <RadzenText TextStyle="TextStyle.Body2" Style="color: #db2777; font-weight:600;">Tamamlanan</RadzenText>
+                        <RadzenText TextStyle="TextStyle.DisplayH4" Class="m-0" Style="color: #be185d; font-weight:800;">@arsivBelgeSayisi</RadzenText>
+                        <RadzenText TextStyle="TextStyle.Body2" Style="color: #db2777; font-weight:600;">Arşive Yüklenenler</RadzenText>
                     </div>
                     <RadzenIcon Icon="check_circle_outline" Style="font-size: 3rem; color: #ec4899; opacity: 0.4;" />
                 </div>
@@ -289,7 +290,10 @@ else
 @code {
     bool isLoading = true;
     int totalBilgiNotu = 0;
-    int totalPersonel = 0;
+    
+    // YENİ DEĞİŞKEN
+    int arsivBelgeSayisi = 0; 
+
     int aktifBilgiNotu = 0;
     int tamamlananNotlar = 0;
 
@@ -305,25 +309,20 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        // 1. ABONELİK: Kullanıcı değişirse 'VerileriYukleWrapper' çalışsın
         UserState.OnChange += VerileriYukleWrapper;
-
-        // 2. İLK YÜKLEME: Sayfa ilk açıldığında çalışsın
         await VerileriYukle();
     }
 
-    // Bu metot sayesinde abone olunan Action'ı tetikleyebiliyoruz (async void pattern)
     private async void VerileriYukleWrapper()
     {
         await VerileriYukle();
-        StateHasChanged(); // UI'ı yenile
+        StateHasChanged(); 
     }
 
-    // Asıl veri yükleme işini yapan metot (Tekrarlanabilir)
     private async Task VerileriYukle()
     {
         isLoading = true;
-        StateHasChanged(); // Yükleniyor dönmesi için UI'ı tetikle
+        StateHasChanged(); 
 
         try
         {
@@ -345,8 +344,15 @@ else
                 new ChartItem { Status = "Kapalı", Count = tamamlananNotlar }
             };
 
-            var personeller = await BilgiNotuService.GetPersonelSecimListesi();
-            totalPersonel = personeller.Count;
+            // YENİ EKLENEN KISIM: Arşiv Belge Sayısını Çekme
+            try
+            {
+                arsivBelgeSayisi = await BilgiNotuService.GetArsivBelgeSayisi();
+            }
+            catch 
+            { 
+                arsivBelgeSayisi = 0; // Hata verirse varsayılan 0 olsun ki sayfa patlamasın
+            }
         }
         catch (Exception ex)
         {
@@ -355,17 +361,14 @@ else
         finally
         {
             isLoading = false;
-            StateHasChanged(); // İşlem bitince son durumu göster
+            StateHasChanged(); 
         }
     }
 
-    // Dispose (Sayfadan çıkınca aboneliği iptal et)
     public void Dispose()
     {
         UserState.OnChange -= VerileriYukleWrapper;
     }
-
-    // --- DİĞER METOTLAR AYNI KALIYOR ---
 
     void YonetimPanelineGit()
     {

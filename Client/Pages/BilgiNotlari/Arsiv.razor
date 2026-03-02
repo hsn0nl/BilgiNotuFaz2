@@ -160,31 +160,34 @@
 
     /* Responsive Ayarlar */
     @@media (max-width: 768px) {
-        .archive-header {
-            padding: 1.5rem;
-            text-align: center;
-        }
+        .archive-header
 
-            .archive-header .d-flex {
-                flex-direction: column;
-                gap: 1rem;
-            }
+    {
+        padding: 1.5rem;
+        text-align: center;
+    }
 
-        .archive-icon-bg {
-            font-size: 5rem !important;
-            opacity: 0.05;
-            top: 20%;
-        }
+    .archive-header .d-flex {
+        flex-direction: column;
+        gap: 1rem;
+    }
 
-        .filter-container {
-            flex-direction: column;
-            gap: 10px;
-        }
+    .archive-icon-bg {
+        font-size: 5rem !important;
+        opacity: 0.05;
+        top: 20%;
+    }
 
-        .search-wrapper, .date-wrapper {
-            width: 100% !important;
-            margin: 0;
-        }
+    .filter-container {
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .search-wrapper, .date-wrapper {
+        width: 100% !important;
+        margin: 0;
+    }
+
     }
 </style>
 
@@ -262,6 +265,12 @@ else
                     <div class="p-3" style="background: #f8fafc; border-top: 1px solid #e2e8f0;">
                         <RadzenDataGrid Data="@grup.Dosyalar" TItem="ArsivListeDto" Class="detail-grid shadow-sm" Style="border-radius: 8px; border: 1px solid #e2e8f0; background:white;">
                             <Columns>
+                                <RadzenDataGridColumn TItem="ArsivListeDto" Property="Id" Title="No" Width="70px" TextAlign="TextAlign.Center">
+                                    <Template Context="file">
+                                        <span class="text-muted fw-bold small">#@file.Id</span>
+                                    </Template>
+                                </RadzenDataGridColumn>
+
                                 <RadzenDataGridColumn TItem="ArsivListeDto" Title="Belge Tipi" Width="180px">
                                     <Template Context="file">
                                         <div class="detail-badge-container">
@@ -273,7 +282,6 @@ else
                                             }
                                             else
                                             {
-
                                                 <RadzenBadge BadgeStyle="BadgeStyle.Danger" IsPill="true" Text="Taranmış PDF" Variant="Variant.Outlined" Style="font-size:0.75rem;" />
                                             }
                                         </div>
@@ -337,7 +345,7 @@ else
                                                     Style="@(file.Tur == BelgeTuru.SistemNotu ? "color: #0ea5e9; font-size: 1.2rem;" : "color: #ef4444; font-size: 1.2rem;")" />
                                         <div class="text-truncate">
                                             <div class="fw-bold text-dark text-truncate" style="font-size: 0.9rem;">
-                                                @DosyaAdiniGuzellestir(file.DosyaAdi)
+                                                <span class="text-muted small me-1">#@file.Id</span> @DosyaAdiniGuzellestir(file.DosyaAdi)
                                             </div>
                                             <div class="text-muted" style="font-size: 0.75rem;">@file.Tarih.ToString("dd.MM HH:mm")</div>
                                         </div>
@@ -382,14 +390,13 @@ else
     DateTime? filtreTarih;
     private System.Timers.Timer? searchTimer;
 
-    // ViewModel'e MobileExpanded ekledik
     public class ArsivGrupViewModel
     {
         public string Baslik { get; set; } = "";
         public DateTime SonGuncelleme { get; set; }
         public int DosyaSayisi { get; set; }
         public List<ArsivListeDto> Dosyalar { get; set; } = new();
-        public bool MobileExpanded { get; set; } = false; // MOBİL İÇİN STATE
+        public bool MobileExpanded { get; set; } = false;
     }
 
     protected override async Task OnInitializedAsync()
@@ -469,14 +476,12 @@ else
 
     async Task YukleVeKapat(DialogService ds)
     {
-        // 1. Validasyon
         if (secilenDosya == null || string.IsNullOrWhiteSpace(yeniBelgeBaslik))
         {
             NotificationService.Notify(NotificationSeverity.Warning, "Eksik Bilgi", "Lütfen tüm alanları doldurunuz.");
             return;
         }
 
-        // 2. Klasör Kontrolü
         var mevcutKlasor = grupluListe.FirstOrDefault(g => g.Baslik.Equals(yeniBelgeBaslik, StringComparison.OrdinalIgnoreCase));
         if (mevcutKlasor != null)
         {
@@ -488,13 +493,8 @@ else
             if (onay != true) return;
         }
 
-        // --- KESİN ÇÖZÜM BURASI ---
-
-        // Form penceresini hemen kapatıyoruz
         ds.Close(true);
 
-        // Kullanıcıyı kilitleyen "Meşgul" ekranını açıyoruz
-        // Bu dialog kapatılamaz (Esc ve tıklama kapalı), işlem bitene kadar ekranda kalır.
         DialogService.Open("", ds =>
             @<div class="text-center p-4">
             <RadzenProgressBarCircular Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" Size="ProgressBarCircularSize.Medium" />
@@ -511,22 +511,17 @@ else
 
         try
         {
-            // İşlemi yap
             using var content = new MultipartFormDataContent();
             content.Add(new StreamContent(secilenDosya.OpenReadStream(20 * 1024 * 1024)), "dosya", secilenDosya.Name);
             content.Add(new StringContent(yeniBelgeBaslik), "baslik");
-            // Dosya adı yoksa genel isim kullan
             content.Add(new StringContent(string.IsNullOrWhiteSpace(yeniDosyaAdi) ? secilenDosya.Name : yeniDosyaAdi), "dosyaAdi");
             content.Add(new StringContent(UserState.CurrentUser.Id.ToString()), "personelId");
 
             await ArsivService.Yukle(content);
 
-            // İşlem bitti, Yükleniyor penceresini kapat (Son açılan dialogu kapatır)
             DialogService.Close();
-
             NotificationService.Notify(NotificationSeverity.Success, "Başarılı", "Belge arşivlendi.");
 
-            // Temizlik ve Yenileme
             yeniBelgeBaslik = "";
             yeniDosyaAdi = "";
             secilenDosya = null;
@@ -534,7 +529,6 @@ else
         }
         catch (Exception ex)
         {
-            // Hata olursa da yükleniyor penceresini kapatmalıyız
             DialogService.Close();
             NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message);
         }

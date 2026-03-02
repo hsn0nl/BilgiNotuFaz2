@@ -114,6 +114,7 @@ namespace KurumsalBilgiNotu.Server.Services
         // --- HİBRİT ARAMA VE LİSTELEME ---
         public async Task<List<ArsivListeDto>> ArsivAraAsync(string aramaKelimesi)
         {
+            var sonucListesi = new List<ArsivListeDto>();
             aramaKelimesi = aramaKelimesi?.ToLower() ?? "";
 
             // 1. SORGU: Sistem Notlarını Çek (GÜNCELLENDİ)
@@ -153,6 +154,10 @@ namespace KurumsalBilgiNotu.Server.Services
             {
                 pdfQuery = pdfQuery.Where(x =>
                     x.Baslik.ToLower().Contains(aramaKelimesi) ||
+                    // 2. (YENİ) Dosya Adında / Konuda Ara (Örn: "Mali Tablo")
+                    (x.Konu != null && x.Konu.ToLower().Contains(aramaKelimesi)) ||
+                    // 3. (YENİ) Fiziksel Dosya Yolunda Ara (Örn: "Odev2.pdf")
+                    x.DosyaYolu.ToLower().Contains(aramaKelimesi) ||
                     (x.OcrMetni != null && x.OcrMetni.ToLower().Contains(aramaKelimesi))
                 );
             }
@@ -181,6 +186,11 @@ namespace KurumsalBilgiNotu.Server.Services
                 .ToList();
 
             return hibritListe;
+        }
+        public async Task<int> GetArsivBelgeSayisiAsync()
+        {
+            // Sadece ArsivBelgeleris tablosundaki kayıt sayısını döndürür
+            return await _context.ArsivBelgeleris.CountAsync();
         }
     }
 }

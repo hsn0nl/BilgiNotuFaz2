@@ -32,6 +32,13 @@ namespace KurumsalBilgiNotu.Shared.Models
 
         [ForeignKey("BaslikId")]
         [InverseProperty("BilgiNotlaris")]
+
+        [Column("birlestirme_mi")]
+        public bool BirlestirmeMi { get; set; } = false; // Varsayılan: Hayır
+
+        // Birleştirilen notların listesini tutmak için ilişki (Aşağıda detaylandıracağız)
+        [InverseProperty("AnaBilgiNotu")]
+        public virtual ICollection<BilgiNotuBilesenleri_aip6> Bilesenler { get; set; }
         public virtual BaslikTanimlari_aip6 Baslik { get; set; } = null!;
         [ForeignKey("OlusturanPersonelId")]
         [InverseProperty("BilgiNotlaris")]

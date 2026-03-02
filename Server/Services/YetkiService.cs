@@ -30,20 +30,10 @@ namespace KurumsalBilgiNotu.Server.Services
                 .ToListAsync();
         }
 
-        // 2. Personelin Yetkilerini Getir (Hem rol hem özel yetkileri birleştirir)
+        // 2. Personelin Yetkilerini Getir (SADECE KİŞİSEL)
         public async Task<List<YetkiDto_aip6>> GetYetkilerByPersonelIdAsync(int personelId)
         {
-            var personel = await _context.Personellers
-                .Include(p => p.Rol)
-                .ThenInclude(r => r.Yetkis)
-                .FirstOrDefaultAsync(p => p.Id == personelId);
-
-            if (personel == null) throw new Exception("Personel bulunamadı");
-
-            // Rolden gelen yetkiler (Bunlar otomatik var sayılır)
-            var rolYetkiIds = personel.Rol.Yetkis.Select(y => y.Id).ToList();
-
-            // Kişiye özel atanmış yetkiler
+            // ARTIK ROL HESABI YOK. Doğrudan kişiye atanmış yetkileri çekiyoruz.
             var kisiselYetkiIds = await _context.PersonelYetkileris
                 .Where(py => py.PersonelId == personelId)
                 .Select(py => py.YetkiId)
@@ -55,49 +45,26 @@ namespace KurumsalBilgiNotu.Server.Services
             {
                 Id = y.Id,
                 Kod = y.Kod,
-                // Eğer yetki rolden geliyorsa açıklamaya not düşüyoruz
-                Aciklama = rolYetkiIds.Contains(y.Id) ? $"{y.Aciklama} (Rolden Geliyor)" : y.Aciklama,
-                // Yetki var mı? (Rolde varsa VEYA Kişiselde varsa)
-                VarMi = rolYetkiIds.Contains(y.Id) || kisiselYetkiIds.Contains(y.Id)
+                Aciklama = y.Aciklama,
+                // Listede varsa 'VarMi' true olur
+                VarMi = kisiselYetkiIds.Contains(y.Id)
             }).ToList();
         }
 
-        // 3. Personel Yetkilerini Güncelle
+        // 3. Personel Yetkilerini Güncelle (SADE VE NET)
         public async Task PersonelYetkileriGuncelleAsync(PersonelYetkiUpdateRequest_aip6 request)
         {
-            // Personelin rolünü kontrol edelim (Rolden gelenleri veritabanına kaydetmemek için)
-            var personel = await _context.Personellers
-                .Include(p => p.Rol)
-                .ThenInclude(r => r.Yetkis)
-                .FirstOrDefaultAsync(p => p.Id == request.PersonelId);
-
-            if (personel == null) throw new Exception("Personel bulunamadı");
-
-            var rolYetkiIds = personel.Rol.Yetkis.Select(y => y.Id).ToList();
-
-            // Mevcut kişisel yetkileri temizle
+            // 1. Mevcut yetkileri temizle (Önce hepsini sil)
             var mevcutlar = await _context.PersonelYetkileris
-                                    .Where(py => py.PersonelId == request.PersonelId)
-                                    .ToListAsync();
+                                          .Where(py => py.PersonelId == request.PersonelId)
+                                          .ToListAsync();
 
             _context.PersonelYetkileris.RemoveRange(mevcutlar);
 
-            // Yeni seçilenleri ekle
-            // İyileştirme: Sadece rolde OLMAYAN ama seçilen yetkileri tabloya ekliyoruz.
-            // Böylece veritabanını şişirmiyoruz. Rolden gelen zaten geliyor.
-            foreach (var yetkiId in request.SeciliYetkiIdleri)
+            // 2. Yeni seçilenleri ekle (Insert)
+            if (request.SeciliYetkiIdleri != null && request.SeciliYetkiIdleri.Any())
             {
-                // Eğer bu yetki zaten rolden geliyorsa, ekstradan kişiye atamaya gerek yok.
-                // Ancak kullanıcı arayüzünde "seçili" kalması için rolde olsa bile DB'ye yazmak
-                // bazen UI tutarlılığı için tercih edilebilir.
-                // Biz senin isteğin üzerine "Kişiye Özel" sistem kurduğumuz için
-                // rolden bağımsız hepsini kaydedebiliriz veya sadece farkı.
-                // En garantisi: Hepsini kaydedelim (UI'da tiklediği her şey kalsın).
-
-                // NOT: Eğer "Rolden gelenleri çıkaralım, sadece ekstraları tutalım" dersen if koşulu koyarız.
-                // Şimdilik UI'da ne seçtiyse onu kaydediyorum:
-
-                if (!rolYetkiIds.Contains(yetkiId)) // Sadece rolde olmayanları kaydet (Veri tasarrufu)
+                foreach (var yetkiId in request.SeciliYetkiIdleri)
                 {
                     _context.PersonelYetkileris.Add(new PersonelYetkileri_aip6
                     {

@@ -20,8 +20,14 @@ namespace KurumsalBilgiNotu.Shared.Models
         [Column("baslik")]
         public string Baslik { get; set; } = null!;
 
-        [Column("icerik_html")]
-        public string IcerikHtml { get; set; } = null!;
+        [Column("header_html")]
+        public string? HeaderHtml { get; set; }
+
+        [Column("body_html")]
+        public string? BodyHtml { get; set; }
+
+        [Column("footer_html")]
+        public string? FooterHtml { get; set; }
 
         [Column("olusturulma_tarihi")]
         public DateTime OlusturulmaTarihi { get; set; } = DateTime.Now;
@@ -29,7 +35,6 @@ namespace KurumsalBilgiNotu.Shared.Models
         [Column("guncellenme_tarihi")]
         public DateTime GuncellenmeTarihi { get; set; } = DateTime.Now;
 
-        // İlişkiler
         [ForeignKey("BilgiNotuId")]
         public virtual BilgiNotlari_aip6 BilgiNotu { get; set; } = null!;
 

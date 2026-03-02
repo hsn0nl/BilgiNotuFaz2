@@ -21,5 +21,6 @@ namespace KurumsalBilgiNotu.Shared.DTOs
         // 1: Gri Tik (Ben okudum ama herkes okumadı)
         // 2: Mavi Tik (Herkes okudu)
         public int OkunduDurumu { get; set; }
+        public bool BirlesimMi { get; set; }
     }
 }

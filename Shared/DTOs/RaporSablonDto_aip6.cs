@@ -10,7 +10,9 @@ namespace KurumsalBilgiNotu.Shared.DTOs
     {
         public int Id { get; set; }
         public string Ad { get; set; } = null!;
-        public string IcerikHtml { get; set; } = null!;
+        public string? HeaderHtml { get; set; }
+        public string? BodyHtml { get; set; }
+        public string? FooterHtml { get; set; }
         public bool VarsayilanMi { get; set; }
         public int? OlusturanPersonelId { get; set; }
     }

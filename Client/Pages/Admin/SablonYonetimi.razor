@@ -67,7 +67,13 @@
 
     async Task YeniSablon()
     {
-        await AcEditor(new RaporSablonDto_aip6 { OlusturanPersonelId = UserState.CurrentUser.Id, IcerikHtml = "<h3>{{BASLIK}}</h3><p>{{KONU}}</p><hr/><ul>{{GELISMELER}}</ul>" });
+        await AcEditor(new RaporSablonDto_aip6
+        {
+            OlusturanPersonelId = UserState.CurrentUser.Id,
+            HeaderHtml = "<div style='text-align:center'><h3>[KURUM LOGOSU VE ADI]</h3></div><hr/>",
+            BodyHtml = "<h4>{{BASLIK}}</h4><p>{{KONU}}</p><br/><ul>{{GELISMELER}}</ul>",
+            FooterHtml = "<hr/><div style='text-align:center; font-size:12px;'>Tarih: {{TARIH}} | Çıktı: {{OLUSTURAN}}</div>"
+        });
     }
 
     async Task Duzenle(RaporSablonDto_aip6 sablon)

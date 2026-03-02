@@ -63,6 +63,15 @@
         }
     }
 
+
+    .rz-dialog {
+        width: 95vw !important;
+        max-width: 100% !important;
+        margin: 0 auto;
+        left: auto !important;
+        right: auto !important;
+    }
+
     .personel-card-mini {
         display: flex;
         align-items: center;
@@ -93,6 +102,7 @@
         flex-direction: column;
         line-height: 1.1;
     }
+
 </style>
 
 @if (UserState.CurrentUser != null)
@@ -177,6 +187,24 @@
             </RadzenAccordion>
         </div>
 
+        @if (detay.BirlestirmeMi)
+        {
+            <div class="alert alert-info d-flex align-items-center shadow-sm mb-4" role="alert" style="border-left: 5px solid #8e44ad;">
+                <RadzenIcon Icon="merge_type" Style="font-size: 2rem; margin-right: 15px; color: #8e44ad;" />
+                <div>
+                    <h5 class="alert-heading m-0 fw-bold">Birleştirilmiş Kayıt</h5>
+                    <p class="mb-0 small">
+                        Bu bilgi notu <strong>@detay.BirlestirenPersonelAd</strong> tarafından şu notlar birleştirilerek oluşturulmuştur:
+                        <br />
+                        @foreach (var kaynak in detay.BilesenNotBilgileri)
+                        {
+                            <span class="badge bg-light text-dark border me-1">@kaynak</span>
+                        }
+                    </p>
+                </div>
+            </div>
+        }
+
         <div class="d-flex justify-content-between align-items-center mb-3 page-header">
             <div>
                 <RadzenText TextStyle="TextStyle.H3" TagName="TagName.H1" Class="m-0" Style="font-weight: 800; color: #333;">@detay.Baslik</RadzenText>
@@ -189,12 +217,6 @@
                                   ButtonStyle="@(detay.Durum == "Acik" ? ButtonStyle.Success : ButtonStyle.Warning)"
                                   Click="@DurumDegistir" />
                 }
-
-              @*   <RadzenButton Text="RAPOR" 
-                    ButtonStyle="ButtonStyle.Danger" 
-                    Click="@(() => NavManager.NavigateTo("/bilgi-notu/rapor"))">
-                </RadzenButton> *@
-
             </div>
         </div>
 
@@ -215,7 +237,7 @@
             @if (personelYonetimYetkisi)
             {
                 <RadzenButton Text="Seçilenlerden Taslak Oluştur" Icon="note_add" ButtonStyle="ButtonStyle.Secondary"
-                              Click="@SecilenlerdenTaslakOlustur" Size="ButtonSize.Small" />
+                              Click="@SecilenlerdenTaslakOlustur" Size="ButtonSize.Small" Class="d-none d-md-inline-flex" />
             }
         </div>
 
@@ -228,6 +250,26 @@
                     </RadzenDataGridColumn>
                     <RadzenDataGridColumn TItem="GelismeDto_aip6" Property="Tarih" Title="Tarih" Width="150px" FormatString="{0:dd.MM.yyyy HH:mm}" />
                     <RadzenDataGridColumn TItem="GelismeDto_aip6" Property="EkleyenAd" Title="Ekleyen" Width="160px" />
+
+                    @if (detay.BirlestirmeMi)
+                    {
+                        <RadzenDataGridColumn TItem="GelismeDto_aip6" Title="Kaynak" Width="160px">
+                            <Template Context="data">
+                                @if (!string.IsNullOrEmpty(data.KaynakBilgiNotuBaslik))
+                                {
+                                    <RadzenBadge BadgeStyle="BadgeStyle.Base" IsPill="true" Shade="Shade.Lighter"
+                                                 Class="text-dark border text-truncate"
+                                                 Style="max-width: 140px; font-size: 0.75rem; display:block;"
+                                                 Text="@data.KaynakBilgiNotuBaslik"
+                                                 MouseEnter="@(args => NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Info, Summary = "Kaynak", Detail = data.KaynakBilgiNotuBaslik, Duration = 2000 }))" />
+                                }
+                                else
+                                {
+                                    <span class="text-muted small" style="font-style: italic;">- Yeni -</span>
+                                }
+                            </Template>
+                        </RadzenDataGridColumn>
+                    }
                     <RadzenDataGridColumn TItem="GelismeDto_aip6" Property="Aciklama" Title="Açıklama">
                         <Template Context="data">
                             <div>@data.Aciklama</div>
@@ -237,6 +279,7 @@
                             }
                         </Template>
                     </RadzenDataGridColumn>
+                    
                     <RadzenDataGridColumn TItem="GelismeDto_aip6" Title="Dosya" Width="70px" TextAlign="TextAlign.Center">
                         <Template Context="data">
                             @if (!string.IsNullOrEmpty(data.DosyaYolu))
@@ -268,7 +311,7 @@
                                 }
                                 else
                                 {
-                                    <RadzenIcon Icon="done_all" Style="color: #999; font-size: 1.2rem;" />
+                                    <RadzenIcon Icon="done_all" Style="color: #cbd5e1; font-size: 1.2rem;" />
                                 }
                             </div>
                         </Template>
@@ -278,6 +321,17 @@
         </div>
 
         <div class="mobile-list">
+            
+            @if (personelYonetimYetkisi)
+            {
+                <div class="mb-3">
+                    <RadzenButton Text="Seçilenlerden Taslak Oluştur" Icon="note_add" 
+                                  ButtonStyle="ButtonStyle.Secondary" 
+                                  Click="@SecilenlerdenTaslakOlustur" 
+                                  Class="w-100 shadow-sm" />
+                </div>
+            }
+
             @if (detay.Gelismeler.Any())
             {
                 <div class="d-flex justify-content-end mb-2">
@@ -295,6 +349,31 @@
                                 <span class="text-muted small">@item.Tarih.ToString("dd.MM HH:mm")</span>
                             </div>
                         </div>
+                        
+                        <div style="cursor:pointer;" @onclick="@(() => OkunduBilgisiGoster(item.Id))">
+                            @if (item.OkunduDurumu == 2)
+                            {
+                                <RadzenIcon Icon="done_all" Style="color: #34b7f1; font-size: 1.2rem;" />
+                            }
+                            else
+                            {
+                                <RadzenIcon Icon="done_all" Style="color: #cbd5e1; font-size: 1.2rem;" />
+                            }
+                        </div>
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(item.KaynakBilgiNotuBaslik))
+                    {
+                        <div class="mb-2">
+                            <span class="badge bg-light text-dark border">
+                                <RadzenIcon Icon="link" Style="font-size: 0.7rem; vertical-align: middle;" /> @item.KaynakBilgiNotuBaslik
+                            </span>
+                        </div>
+                    }
+
+                    <div class="p-2 bg-light rounded mb-2 text-break">@item.Aciklama</div>
+                    
+                    <div class="d-flex justify-content-between align-items-center">
                         <div class="d-flex gap-1">
                             @if (!string.IsNullOrEmpty(item.SonDuzenleyenAd))
                             {
@@ -305,12 +384,12 @@
                                 <RadzenButton Icon="edit" ButtonStyle="ButtonStyle.Warning" Size="ButtonSize.Small" Click="@(() => GelismeDuzenleAc(item))" />
                             }
                         </div>
+
+                        @if (!string.IsNullOrEmpty(item.DosyaYolu))
+                        {
+                            <div class="text-end"><a href="@item.DosyaYolu" target="_blank" class="btn btn-sm btn-outline-primary"><RadzenIcon Icon="description" /> Dosya</a></div>
+                        }
                     </div>
-                    <div class="p-2 bg-light rounded mb-2 text-break">@item.Aciklama</div>
-                    @if (!string.IsNullOrEmpty(item.DosyaYolu))
-                    {
-                        <div class="text-end"><a href="@item.DosyaYolu" target="_blank" class="btn btn-sm btn-outline-primary"><RadzenIcon Icon="description" /> Dosya</a></div>
-                    }
                 </RadzenCard>
             }
         </div>
@@ -504,71 +583,49 @@ else
             return;
         }
 
-        // 1. ADIM: Şablon Seçtir
         var secilenSablon = await DialogService.OpenAsync<SablonSecimDialog>("Şablon Seçiniz", null, new DialogOptions() { Width = "500px" });
-
-        if (secilenSablon == null) return; // İptal etti
+        if (secilenSablon == null) return;
 
         RaporSablonDto_aip6 sablon = (RaporSablonDto_aip6)secilenSablon;
 
-        // 2. ADIM: Şablonu Verilerle Birleştir (Client tarafında yapıyoruz string replace ile)
         var sbGelismeler = new System.Text.StringBuilder();
         foreach (var g in seciliOlanlar)
         {
             sbGelismeler.Append($"<li><strong>{g.Tarih:dd.MM.yyyy HH:mm} ({g.EkleyenAd}):</strong> {g.Aciklama}</li>");
         }
 
-        string olusanHtml = sablon.IcerikHtml
-            .Replace("{{BASLIK}}", detay.Baslik)
-            .Replace("{{KONU}}", detay.Konu)
-            .Replace("{{TARIH}}", detay.Tarih.ToString("dd.MM.yyyy"))
-            .Replace("{{BIRIM}}", detay.BirimAdi ?? "")
-            .Replace("{{OLUSTURAN}}", detay.OlusturanAd)
-            .Replace("{{GELISMELER}}", sbGelismeler.ToString());
-
-        // 3. ADIM: Oluşan HTML ile Editörü Aç (Eski metodumuzla aynı)
         var yeniTaslak = new TaslakOlusturRequest_aip6
         {
             BilgiNotuId = Id,
             OlusturanPersonelId = UserState.CurrentUser.Id,
             Baslik = $"{sablon.Ad} - {DateTime.Now:dd.MM HH:mm}",
-            IcerikHtml = olusanHtml
+
+            HeaderHtml = (sablon.HeaderHtml ?? "")
+                .Replace("{{TARIH}}", detay.Tarih.ToString("dd.MM.yyyy"))
+                .Replace("{{OLUSTURAN}}", detay.OlusturanAd)
+                .Replace("{{BASLIK}}", detay.Baslik)
+                .Replace("{{KONU}}", detay.Konu)
+                .Replace("{{BIRIM}}", detay.BirimAdi ?? ""),
+            
+            BodyHtml = (sablon.BodyHtml ?? "")
+                .Replace("{{BASLIK}}", detay.Baslik)
+                .Replace("{{KONU}}", detay.Konu)
+                .Replace("{{TARIH}}", detay.Tarih.ToString("dd.MM.yyyy"))
+                .Replace("{{BIRIM}}", detay.BirimAdi ?? "")
+                .Replace("{{OLUSTURAN}}", detay.OlusturanAd)
+                .Replace("{{GELISMELER}}", sbGelismeler.ToString()),
+            
+            FooterHtml = (sablon.FooterHtml ?? "")
+                .Replace("{{TARIH}}", detay.Tarih.ToString("dd.MM.yyyy"))
+                .Replace("{{OLUSTURAN}}", detay.OlusturanAd)
+                .Replace("{{BASLIK}}", detay.Baslik)
+                .Replace("{{KONU}}", detay.Konu)
+                .Replace("{{BIRIM}}", detay.BirimAdi ?? "")
         };
 
         await TaslakEditorAc(yeniTaslak, "Yeni Taslak Oluştur");
     }
-    //---------------------------------------------------------------------------
-    // async Task SecilenlerdenTaslakOlustur()
-    // {
-    //     var seciliOlanlar = detay.Gelismeler.Where(x => x.SeciliMi).OrderBy(x => x.Tarih).ToList();
-    //     if (!seciliOlanlar.Any())
-    //     {
-    //         NotificationService.Notify(NotificationSeverity.Warning, "Uyarı", "Lütfen taslağa eklemek için en az bir gelişme seçiniz.");
-    //         return;
-    //     }
-
-    //     var sb = new System.Text.StringBuilder();
-    //     sb.Append($"<h3 style='text-align:center;'>{detay.Baslik}</h3>");
-    //     sb.Append($"<p><b>Konu:</b> {detay.Konu}</p><hr/>");
-    //     sb.Append("<h4>Gelişmeler:</h4><ul>");
-    //     foreach (var g in seciliOlanlar)
-    //     {
-    //         sb.Append($"<li><b>{g.Tarih:dd.MM.yyyy HH:mm} ({g.EkleyenAd}):</b> {g.Aciklama}</li>");
-    //     }
-    //     sb.Append("</ul><br/><p>Arz ederim.</p>");
-
-    //     var yeniTaslak = new TaslakOlusturRequest_aip6
-    //     {
-    //         BilgiNotuId = Id,
-    //         OlusturanPersonelId = UserState.CurrentUser.Id,
-    //         Baslik = $"Taslak - {DateTime.Now:dd.MM HH:mm}",
-    //         IcerikHtml = sb.ToString()
-    //     };
-
-    //     await TaslakEditorAc(yeniTaslak, "Yeni Taslak Oluştur");
-    // }
-    //---------------------------------------------------------------------------
-
+    
     // YENİ: Taslakları Yükleme
     async Task TaslaklariYukle()
     {
@@ -601,7 +658,10 @@ else
             BilgiNotuId = Id,
             OlusturanPersonelId = UserState.CurrentUser.Id,
             Baslik = taslak.Baslik,
-            IcerikHtml = taslak.IcerikHtml
+            // ESKİ OLAN IcerikHtml = taslak.IcerikHtml SATIRINI SİLDİK, YERİNE 3'LÜYÜ EKLEDİK:
+            HeaderHtml = taslak.HeaderHtml,
+            BodyHtml = taslak.BodyHtml,
+            FooterHtml = taslak.FooterHtml
         };
         await TaslakEditorAc(editModel, "Taslak Düzenle");
     }

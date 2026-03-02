@@ -14,8 +14,14 @@ namespace KurumsalBilgiNotu.Shared.Models
         [Column("ad")]
         public string Ad { get; set; } = null!;
 
-        [Column("icerik_html")]
-        public string IcerikHtml { get; set; } = null!;
+        [Column("header_html")]
+        public string? HeaderHtml { get; set; }
+
+        [Column("body_html")]
+        public string? BodyHtml { get; set; }
+
+        [Column("footer_html")]
+        public string? FooterHtml { get; set; }
 
         [Column("varsayilan_mi")]
         public bool VarsayilanMi { get; set; }

@@ -50,5 +50,11 @@ namespace KurumsalBilgiNotu.Client.Services
                 return new List<ArsivListeDto>();
             }
         }
+
+        public async Task<int> GetArsivBelgeSayisi()
+        {
+            // Sunucudan sayıyı istiyoruz
+            return await _http.GetFromJsonAsync<int>("api/bilginotu/arsiv-belge-sayisi");
+        }
     }
 }

@@ -12,7 +12,7 @@ namespace KurumsalBilgiNotu.Shared.Models
         public Roller_aip6()
         {
             Personellers = new HashSet<Personel_aip6>();
-            Yetkis = new HashSet<Yetkiler_aip6>();
+            //Yetkis = new HashSet<Yetkiler_aip6>();
         }
 
         [Key]
@@ -32,8 +32,8 @@ namespace KurumsalBilgiNotu.Shared.Models
         [InverseProperty("Rol")]
         public virtual ICollection<Personel_aip6> Personellers { get; set; }
 
-        [ForeignKey("RolId")]
-        [InverseProperty("Rols")]
-        public virtual ICollection<Yetkiler_aip6> Yetkis { get; set; }
+        //[ForeignKey("RolId")]
+        //[InverseProperty("Rols")]
+        //public virtual ICollection<Yetkiler_aip6> Yetkis { get; set; }
     }
 }

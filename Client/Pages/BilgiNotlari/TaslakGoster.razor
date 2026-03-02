@@ -6,149 +6,101 @@
 @inject IJSRuntime JSRuntime
 
 <style>
-    /* 1. EKRAN MODU (ÖNİZLEME) */
-    body, html {
-        margin: 0;
-        padding: 0;
-        background-color: #525659;
-        font-family: 'Times New Roman', Times, serif;
-        height: 100%;
-        overflow-x: hidden;
+    /* ARKA PLAN VE GENEL YAPI */
+    body { background-color: #525659; margin: 0; font-family: 'Segoe UI', Arial, sans-serif; }
+    * { box-sizing: border-box !important; }
+
+    /* YÜZEN YAZDIRMA BUTONU */
+    .print-toolbar {
+        position: fixed; top: 15px; left: 50%; transform: translateX(-50%);
+        background: #0d3c61; color: white; padding: 12px 35px; border-radius: 30px;
+        cursor: pointer; z-index: 1000; box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+        display: flex; align-items: center; gap: 8px; font-weight: bold; transition: background-color 0.2s;
     }
+    .print-toolbar:hover { background: #0a2e4d; }
 
-    /* Buton Tasarımı - ÜSTTE, ORTADA, YÜZEN */
-    .print-btn-top {
-        position: fixed;
-        top: 20px;
-        left: 50%;
-        transform: translateX(-50%);
-        z-index: 10000;
-        background-color: #0d3c61;
-        color: white;
-        padding: 10px 25px;
-        border-radius: 4px;
-        box-shadow: 0 4px 10px rgba(0,0,0,0.3);
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        cursor: pointer;
-        border: 1px solid rgba(255,255,255,0.2);
-        font-family: sans-serif;
-        font-weight: bold;
-        font-size: 14px;
-        transition: transform 0.2s;
-    }
-
-        .print-btn-top:hover {
-            transform: translateX(-50%) translateY(-2px);
-            background-color: #0a2e4d;
-        }
-
-    /* Kağıt Görünümü (Ekranda) */
-    .screen-wrapper {
-        background-color: white;
-        width: 210mm;
+    /* EKRANDAKİ A4 KAĞIDI GÖRÜNÜMÜ */
+    .a4-page {
+        width: 100%; /* DEĞİŞTİ: Artık ekrana sığacak */
+        max-width: 210mm; /* EKLENDİ: Bilgisayarda A4 boyutunu geçmeyecek */
         min-height: 297mm;
-        margin: 80px auto 50px auto;
-        box-shadow: 0 0 20px rgba(0,0,0,0.5);
-        padding: 0;
-        position: relative;
+        background: white; margin: 80px auto 40px auto; padding: 5mm;
+        box-shadow: 0 0 15px rgba(0,0,0,0.5);
     }
 
-    /* 2. YAZDIRMA MODU (PRINT) - DÜZELTİLMİŞ */
+    /* MAVİ ÇERÇEVE KUTUSU */
+    .page-content-wrapper {
+        border: 3px double #104a8e; width: 100%; min-height: 287mm;
+        padding: 5mm; position: relative; display: flex; flex-direction: column;
+    }
+
+    /* İÇERİK KISITLAMALARI */
+    .report-content { width: 100%; overflow-wrap: break-word; word-wrap: break-word; }
+    .report-content img { max-width: 100% !important; height: auto !important; display: block; }
+    .report-content table { width: 100% !important; max-width: 100% !important; border-collapse: collapse !important; table-layout: fixed !important; }
+    .report-content td, .report-content th { word-wrap: break-word; padding: 8px; border: 1px solid #ddd; }
+
+    .report-header { margin-bottom: 20px; }
+    .report-body { flex-grow: 1; line-height: 1.6; font-size: 11pt; }
+    .report-footer { margin-top: 20px; font-size: 9pt; border-top: 1px solid #eee; padding-top: 10px; }
+
+    .header-table { width: 100% !important; max-width: 100% !important; border-collapse: collapse !important; margin-bottom: 25px; border: 2px solid #104a8e; table-layout: fixed !important; }
+    .header-table th, .header-table td { border: 1px solid #104a8e; padding: 6px 10px; }
+    .header-title { background-color: #104a8e !important; color: white !important; text-align: center; font-weight: bold; font-size: 16pt; padding: 10px; border-bottom: 2px solid white !important; }
+    .header-label { background-color: #104a8e !important; font-weight: bold; width: 20% !important; text-transform: uppercase; color: white !important; font-size: 11pt; border-right: 2px solid white !important; }
+    .header-value { background-color: white !important; color: black !important; font-size: 11pt; width: 80% !important; }
+
+    .footer-bar { position: absolute; bottom: 0px; left: 0px; right: 0px; height: 35px; background-color: #104a8e !important; display: flex; align-items: center; justify-content: center; color: white !important; font-weight: bold; font-size: 11pt; letter-spacing: 1px; z-index: 10; margin-top: auto; }
+    .footer-logo-left { position: absolute; bottom: 0px; left: 5px; height: 45px; z-index: 20; background: white; padding-right: 5px; }
+    .footer-logo-right { position: absolute; bottom: 5px; right: 5px; height: 45px; z-index: 20; }
+
+    /* MOBİL GÖRÜNÜM İÇİN YENİ EKLENEN KISIM */
+   @@media (max-width: 768px) {
+        .a4-page { margin-top: 70px; padding: 2mm; min-height: auto; }
+        .page-content-wrapper { padding: 2mm; min-height: auto; }
+        .print-toolbar { width: 90%; justify-content: center; font-size: 12px; padding: 10px; }
+        .header-table th, .header-table td { padding: 4px; font-size: 9pt; }
+        .header-title { font-size: 12pt; }
+        .header-label { width: 30% !important; font-size: 9pt; }
+        .header-value { width: 70% !important; font-size: 9pt; }
+    }
+
+    /* YAZDIRMA ANINDAKİ AYARLAR */
     @@media print {
-        /* A4 Sayfa Ayarları */
-        @@page {
-            size: A4 portrait;
-            margin: 10mm;
-        }
-
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body, html {
-            background-color: white !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            width: 210mm !important;
-            height: 297mm !important;
-            overflow: hidden !important;
-        }
-        /* Scrollbar Gizle */
-        ::-webkit-scrollbar {
-            display: none;
-        }
-
-        .screen-wrapper {
-            margin: 0 !important;
-            padding: 0 !important;
-            border: none !important;
-            box-shadow: none !important;
-            width: 100% !important;
-            height: 100% !important;
-            box-sizing: border-box !important;
-            page-break-after: auto;
-            min-height: auto !important;
-            background: white !important;
-        }
-            /* İçerik Container - BORDER'A DOKUNMA */
-            .screen-wrapper > * {
-                margin: 0 !important;
-                padding: 0 !important;
-                box-sizing: border-box !important;
-                /* border: none KALDIRILDI - çerçeveleri koru */
-            }
-        /* Butonu Gizle */
-        .print-btn-top {
-            display: none !important;
-        }
-        /* Renkleri Koru */
-        * {
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-            color-adjust: exact !important;
-        }
-        /* Tablo Başlık Tekrarı */
-        thead {
-            display: table-header-group;
-        }
-
-        tfoot {
-            display: none;
-        }
-        /* Sayfa Bölünme Kontrolü */
-        table, figure, img {
-            page-break-inside: avoid;
-        }
-
-        h1, h2, h3, h4, h5, h6 {
-            page-break-after: avoid;
-        }
-    }
-
-    img {
-        max-width: 100%;
+        @@page { size: A4 portrait; margin: 0; }
+        body { background: white !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        .print-toolbar { display: none !important; }
+        .a4-page { margin: 0; padding: 5mm; width: 100%; box-shadow: none; min-height: 100%; }
+        .page-content-wrapper { min-height: 287mm; } 
     }
 </style>
 
-<div class="print-btn-top" onclick="window.print()">
-    <i class="material-icons">print</i>
-    YAZDIR / PDF
+<div class="print-toolbar" onclick="window.print()">
+    <span class="material-icons">print</span> YAZDIR / PDF OLARAK KAYDET
 </div>
 
-<div class="screen-wrapper">
+<div class="a4-page">
     @if (taslak != null)
     {
-        @((MarkupString)taslak.IcerikHtml)
+        <div class="page-content-wrapper" style="position: relative; border: 3px double #104a8e; padding: 5mm; height: 100%; display: flex; flex-direction: column; box-sizing: border-box;">
+            <div class="report-content report-header">
+                @((MarkupString)(taslak.HeaderHtml ?? ""))
+            </div>
+
+            <div class="report-content report-body" style="flex-grow: 1;">
+                @((MarkupString)(taslak.BodyHtml ?? ""))
+            </div>
+
+            <div class="report-content report-footer" style="border-top: none; position: relative; margin-top: auto;">
+                @((MarkupString)(taslak.FooterHtml ?? ""))
+            </div>
+        </div>
     }
     else
     {
-        <div class="text-center p-5 text-muted" style="padding-top: 150px;">
-            <div class="spinner-border text-primary" role="status"></div>
-            <p class="mt-3">Belge hazırlanıyor...</p>
+        <div class="text-center text-muted" style="margin-top: 50%;">
+            <div class="spinner-border text-primary mb-2" role="status"></div>
+            <br />Belge hazırlanıyor...
         </div>
     }
 </div>

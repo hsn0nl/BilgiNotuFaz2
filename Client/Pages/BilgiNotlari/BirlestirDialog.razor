@@ -1,0 +1,320 @@
+﻿@using KurumsalBilgiNotu.Shared.DTOs
+@using KurumsalBilgiNotu.Client.Services
+@using System.Globalization
+@inject BilgiNotuClientService BilgiNotuService
+@inject DialogService DialogService
+@inject NotificationService NotificationService
+@inject UserStateService UserState
+
+<style>
+    /* Builder Kartları İçin Stil */
+    .builder-source-list {
+        height: 400px;
+        overflow-y: auto;
+        border: 1px solid #dee2e6;
+        background-color: #f8fafc;
+        border-radius: 6px;
+        padding: 10px;
+    }
+
+    .source-card {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 6px;
+        padding: 10px;
+        margin-bottom: 10px;
+        transition: all 0.2s;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+    }
+
+        .source-card:hover {
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            border-color: #cbd5e1;
+        }
+
+    .source-badge {
+        font-size: 0.7rem;
+        font-weight: bold;
+        background: #e0e7ff;
+        color: #4338ca;
+        padding: 2px 6px;
+        border-radius: 4px;
+        margin-bottom: 5px;
+        display: inline-block;
+    }
+
+    /* Diğer Stiller (Personel vs.) */
+    .transfer-list {
+        border: 1px solid #e5e7eb;
+        border-radius: 6px;
+        height: 400px;
+        overflow-y: auto;
+        background: #f9fafb;
+    }
+
+    .person-item {
+        padding: 8px 12px;
+        border-bottom: 1px solid #eee;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: white;
+    }
+
+    .staging-area {
+        border: 2px dashed #cbd5e1;
+        border-radius: 6px;
+        background-color: #f8fafc;
+        min-height: 200px;
+        max-height: 350px;
+        overflow-y: auto;
+        padding: 10px;
+        margin-top: 10px;
+    }
+
+    .staging-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: white;
+        padding: 6px 10px;
+        border-radius: 4px;
+        border: 1px solid #e2e8f0;
+        margin-bottom: 5px;
+    }
+
+    .secili-satir {
+        background-color: #e0e7ff !important;
+    }
+
+    .rz-grid-table tr {
+        cursor: pointer;
+    }
+</style>
+
+<RadzenTemplateForm Data="@model" Submit="@(async (BilgiNotuBirlestirRequest_aip6 args) => await Kaydet())">
+
+    <RadzenTabs RenderMode="TabRenderMode.Client">
+        <Tabs>
+
+            <RadzenTabsItem Text="Genel Bilgiler" Icon="description">
+                <div class="row">
+                    <div class="col-12 mb-3">
+                        <RadzenText TextStyle="TextStyle.Subtitle2">Yeni Başlık</RadzenText>
+                        <RadzenTextBox @bind-Value="@model.YeniBaslikAdi" Placeholder="Bilgi notu başlığını giriniz..." Class="w-100" />
+                        <RadzenRequiredValidator Component="YeniKonu" Text="Başlık zorunludur" Popup="true" />
+                    </div>
+
+                    <div class="col-12"><hr class="my-2" /></div>
+
+                    <div class="col-md-5">
+                        <RadzenText TextStyle="TextStyle.Subtitle2" Class="text-muted"><RadzenIcon Icon="source" /> Kaynak Konular</RadzenText>
+                        <div class="builder-source-list">
+                            @foreach (var item in kaynakVeriler)
+                            {
+                                <div class="source-card">
+                                    <span class="source-badge">#@item.NotId - @item.Baslik</span>
+                                    <div class="text-truncate mb-2" style="font-size:0.85rem; max-height:60px; overflow:hidden;">@item.Konu</div>
+                                    <RadzenButton Text="Ekle" Icon="playlist_add" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Secondary"
+                                                  Click="@(() => KonuEkle(item.Konu))" Class="w-100" />
+                                </div>
+                            }
+                        </div>
+                    </div>
+                    <div class="col-md-7">
+                        <RadzenText TextStyle="TextStyle.Subtitle2" Class="text-primary"><RadzenIcon Icon="edit" /> Yeni Konu</RadzenText>
+                        <RadzenTextArea @bind-Value="@model.YeniKonu" Rows="15" Class="w-100" Name="YeniKonu" Placeholder="Soldan konu seçebilir veya elle yazabilirsiniz..." />
+                        <RadzenRequiredValidator Component="YeniKonu" Text="Konu zorunludur" Popup="true" />
+                    </div>
+                </div>
+            </RadzenTabsItem>
+
+            <RadzenTabsItem Text="Not Defteri" Icon="note_alt">
+                <div class="row">
+                    <div class="col-12 mb-2">
+                        <RadzenAlert Severity="Severity.Info" Size="AlertSize.ExtraSmall" AllowClose="false">
+                            Buraya yazacağınız notlar <strong>Kişisel Çalışma Notları</strong> olarak kaydedilecektir.
+                        </RadzenAlert>
+                    </div>
+
+                    <div class="col-md-5">
+                        <RadzenText TextStyle="TextStyle.Subtitle2" Class="text-muted"><RadzenIcon Icon="history_edu" /> Geçmiş Notlarınız</RadzenText>
+                        <div class="builder-source-list">
+                            @foreach (var item in kaynakVeriler)
+                            {
+                                @if (item.KisiselNotlar.Any())
+                                {
+                                    <div class="mb-3">
+                                        <div class="fw-bold small text-dark mb-1">#@item.NotId - @item.Baslik</div>
+                                        @foreach (var not in item.KisiselNotlar)
+                                        {
+                                            <div class="source-card p-2 mb-1 bg-warning-subtle border-warning">
+                                                <div class="mb-2 small">@not</div>
+                                                <RadzenButton Text="Listeye Ekle" Icon="add" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Warning"
+                                                              Click="@(() => NotEkle(not))" Class="w-100" />
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                            }
+                            @if (!kaynakVeriler.Any(x => x.KisiselNotlar.Any()))
+                            {
+                                <div class="text-center text-muted p-4 small">Seçilen notlarda size ait kişisel not bulunamadı.</div>
+                            }
+                        </div>
+                    </div>
+                    <div class="col-md-7">
+                        <RadzenText TextStyle="TextStyle.Subtitle2" Class="text-warning"><RadzenIcon Icon="edit_note" /> Yeni Not Defteri</RadzenText>
+                        <RadzenTextArea @bind-Value="@model.YeniYoneticiNotu" Rows="15" Class="w-100" Placeholder="Yeni not için maddeler ekleyin..." />
+                    </div>
+                </div>
+            </RadzenTabsItem>
+
+            <RadzenTabsItem Text="Personeller" Icon="people">
+                <div class="row h-100">
+                    <div class="col-md-6">
+                        <div class="p-2 bg-success text-white border rounded-top fw-bold mb-0 d-flex justify-content-between align-items-center">
+                            <span><RadzenIcon Icon="check_circle" /> Kesinleşen Liste (@atanacakPersoneller.Count)</span>
+                            @if (atanacakPersoneller.Any())
+                            {
+                                <RadzenButton Icon="clear" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Light" Click="@(() => atanacakPersoneller.Clear())" />
+                            }
+                        </div>
+                        <div class="transfer-list shadow-sm border-top-0 rounded-bottom">
+                            @foreach (var p in atanacakPersoneller)
+                            {
+                                <div class="person-item">
+                                    <RadzenButton Icon="remove" Size="ButtonSize.ExtraSmall" ButtonStyle="ButtonStyle.Danger" Click="@(() => ListedenCikar(p))" Class="me-2" />
+                                    <div><div class="fw-bold">@p.AdSoyad</div><div class="small text-muted">@p.BirimAdi</div></div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="p-2 bg-light border rounded fw-bold text-secondary mb-2"><RadzenIcon Icon="person_add" /> Personel Ekle</div>
+                        <RadzenDropDownDataGrid Data="@tumPersoneller" TextProperty="AdSoyad" ValueProperty="Id" TValue="int"
+                                                FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive" FilterOperator="StringFilterOperator.Contains"
+                                                Placeholder="Personel Ara..." Class="w-100" Change="@(args => HavuzaEkle((int)args))" />
+                        <div class="staging-area mt-2">
+                            @foreach (var p in geciciHavuz)
+                            {
+                                <div class="staging-item animated fadeIn">
+                                    <div class="d-flex align-items-center gap-2"><RadzenIcon Icon="pending" Style="color:#f59e0b; font-size:1rem;" /><div><div class="fw-bold text-dark small">@p.AdSoyad</div></div></div>
+                                    <RadzenButton Icon="close" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.ExtraSmall" Click="@(() => HavuzdanCikar(p))" />
+                                </div>
+                            }
+                        </div>
+                        <RadzenButton Text="Seçilenleri Ekle" Icon="playlist_add" ButtonStyle="ButtonStyle.Success" Class="w-100 mt-2" Disabled="@(!geciciHavuz.Any())" Click="@HavuzdanListeyeAktar" />
+                    </div>
+                </div>
+            </RadzenTabsItem>
+
+            <RadzenTabsItem Text="Gelişmeler" Icon="history">
+                <div class="mb-2">
+                    <RadzenTextBox Placeholder="Ara..." @oninput="@(args => GelismeleriFiltrele(args.Value.ToString()))" Class="w-100" />
+                </div>
+                <RadzenDataGrid Data="@filtrelenmisGelismeler" TItem="GelismeDto_aip6" AllowPaging="true" PageSize="10"
+                                RowClick="@SatiraTiklandi" RowRender="@SatirRenginiAyarla" Style="height:400px">
+                    <Columns>
+                        <RadzenDataGridColumn TItem="GelismeDto_aip6" Width="40px" Sortable="false">
+                            <HeaderTemplate><RadzenCheckBox TriState="false" TValue="bool" Value="@(filtrelenmisGelismeler.Any() && filtrelenmisGelismeler.All(i => i.SeciliMi))" Change="@(args => TumunuSecDegisti(args))" /></HeaderTemplate>
+                            <Template Context="data"><RadzenCheckBox TriState="false" Value="@data.SeciliMi" TValue="bool" Style="pointer-events:none;" /></Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn TItem="GelismeDto_aip6" Property="Tarih" Title="Tarih" Width="130px" FormatString="{0:dd.MM HH:mm}" />
+                        <RadzenDataGridColumn TItem="GelismeDto_aip6" Property="KaynakBilgiNotuBaslik" Title="Kaynak" Width="150px" />
+                        <RadzenDataGridColumn TItem="GelismeDto_aip6" Property="Aciklama" Title="Açıklama" />
+                    </Columns>
+                </RadzenDataGrid>
+            </RadzenTabsItem>
+        </Tabs>
+    </RadzenTabs>
+
+    <div class="text-end mt-3 pt-2 border-top">
+        <RadzenButton Text="İptal" ButtonStyle="ButtonStyle.Light" Click="@(() => DialogService.Close(false))" Class="me-2" />
+        <RadzenButton ButtonType="ButtonType.Submit" Text="Birleştir ve Oluştur" Icon="merge_type" ButtonStyle="ButtonStyle.Primary" IsBusy="@isBusy" />
+    </div>
+</RadzenTemplateForm>
+
+@code {
+    [Parameter] public List<int> SecilenNotIds { get; set; }
+    BilgiNotuBirlestirRequest_aip6 model = new();
+
+    // Veriler
+    List<BirlestirmeKaynakVeriDto> kaynakVeriler = new();
+    List<PersonelSecimDto_aip6> tumPersoneller = new();
+    List<PersonelSecimDto_aip6> atanacakPersoneller = new();
+    List<PersonelSecimDto_aip6> geciciHavuz = new();
+    List<GelismeDto_aip6> kaynakGelismeler = new();
+    List<GelismeDto_aip6> filtrelenmisGelismeler = new();
+
+    bool isBusy = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            // 1. Kaynak Verileri (Konu ve Notlar) Çek
+            kaynakVeriler = await BilgiNotuService.GetBirlestirmeKaynakVerileri(SecilenNotIds, UserState.CurrentUser.Id);
+
+            // 2. Personel ve Gelişmeler
+            atanacakPersoneller = await BilgiNotuService.GetBirlestirilecekPersoneller(SecilenNotIds);
+            tumPersoneller = await BilgiNotuService.GetPersonelSecimListesi();
+            kaynakGelismeler = await BilgiNotuService.GetBirlestirilecekGelismeler(SecilenNotIds);
+
+            foreach (var item in kaynakGelismeler) item.SeciliMi = false;
+            filtrelenmisGelismeler = kaynakGelismeler.ToList();
+        }
+        catch (Exception ex) { NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message); }
+    }
+
+    // --- BUILDER METOTLARI ---
+    void KonuEkle(string konu)
+    {
+        if (string.IsNullOrEmpty(model.YeniKonu)) model.YeniKonu = konu;
+        else model.YeniKonu += "\n\n" + konu;
+    }
+
+    void NotEkle(string not)
+    {
+        string eklenecek = "- " + not;
+        if (string.IsNullOrEmpty(model.YeniYoneticiNotu)) model.YeniYoneticiNotu = eklenecek;
+        else model.YeniYoneticiNotu += "\n" + eklenecek;
+    }
+
+    // --- PERSONEL METOTLARI ---
+    void HavuzaEkle(int id) { var p = tumPersoneller.FirstOrDefault(x => x.Id == id); if (p != null && !atanacakPersoneller.Any(x => x.Id == id) && !geciciHavuz.Any(x => x.Id == id)) geciciHavuz.Add(p); }
+    void HavuzdanCikar(PersonelSecimDto_aip6 p) => geciciHavuz.Remove(p);
+    void HavuzdanListeyeAktar() { atanacakPersoneller.AddRange(geciciHavuz.Where(p => !atanacakPersoneller.Any(a => a.Id == p.Id))); geciciHavuz.Clear(); }
+    void ListedenCikar(PersonelSecimDto_aip6 p) => atanacakPersoneller.Remove(p);
+
+    // --- GELİŞME METOTLARI ---
+    void GelismeleriFiltrele(string txt)
+    {
+        var culture = new CultureInfo("tr-TR"); var lower = txt.ToLower(culture);
+        filtrelenmisGelismeler = string.IsNullOrWhiteSpace(txt) ? kaynakGelismeler.ToList() : kaynakGelismeler.Where(g => (g.Aciklama + g.KaynakBilgiNotuBaslik).ToLower(culture).Contains(lower)).ToList();
+    }
+    void SatirRenginiAyarla(RowRenderEventArgs<GelismeDto_aip6> args) { if (args.Data.SeciliMi) args.Attributes.Add("class", "secili-satir"); }
+    void SatiraTiklandi(DataGridRowMouseEventArgs<GelismeDto_aip6> args) => args.Data.SeciliMi = !args.Data.SeciliMi;
+    void TumunuSecDegisti(bool? val) { foreach (var item in filtrelenmisGelismeler) item.SeciliMi = val ?? false; }
+
+    async Task Kaydet()
+    {
+        if (string.IsNullOrEmpty(model.YeniBaslikAdi)) { NotificationService.Notify(NotificationSeverity.Warning, "Uyarı", "Başlık giriniz."); return; }
+        try
+        {
+            isBusy = true;
+            model.KaynakNotIds = SecilenNotIds;
+            model.OlusturanPersonelId = UserState.CurrentUser.Id;
+            model.HedefPersonelIds = atanacakPersoneller.Select(x => x.Id).ToList();
+            model.SecilenGelismeIds = kaynakGelismeler.Where(g => g.SeciliMi).Select(g => g.Id).ToList();
+
+            await BilgiNotuService.Birlestir(model);
+
+            NotificationService.Notify(NotificationSeverity.Success, "Başarılı", "Birleştirme tamamlandı.");
+            DialogService.Close(true);
+        }
+        catch (Exception ex) { NotificationService.Notify(NotificationSeverity.Error, "Hata", ex.Message); }
+        finally { isBusy = false; }
+    }
+}

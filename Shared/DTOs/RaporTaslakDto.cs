@@ -6,7 +6,9 @@ namespace KurumsalBilgiNotu.Shared.DTOs
     {
         public int Id { get; set; }
         public string Baslik { get; set; } = null!;
-        public string IcerikHtml { get; set; } = null!;
+        public string? HeaderHtml { get; set; }
+        public string? BodyHtml { get; set; }
+        public string? FooterHtml { get; set; }
         public DateTime OlusturulmaTarihi { get; set; }
         public DateTime GuncellenmeTarihi { get; set; }
     }
@@ -16,7 +18,9 @@ namespace KurumsalBilgiNotu.Shared.DTOs
         public int BilgiNotuId { get; set; }
         public int OlusturanPersonelId { get; set; }
         public string Baslik { get; set; } = null!;
-        public string IcerikHtml { get; set; } = null!;
-        public int? Id { get; set; } // Güncelleme için de kullanabiliriz
+        public string? HeaderHtml { get; set; }
+        public string? BodyHtml { get; set; }
+        public string? FooterHtml { get; set; }
+        public int? Id { get; set; }
     }
 }
